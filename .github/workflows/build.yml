@@ -34,11 +34,24 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends shellcheck shfmt
 
-      - name: Check shell formatting
-        run: make format-check
+      - name: Install Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache-dependency-path: tools/service-provisioner/go.mod
 
-      - name: ShellCheck
-        run: make lint
+      - name: Install golangci-lint
+        uses: golangci/golangci-lint-action@v7
+        with:
+          version: v2.14
+          install-mode: binary
+          args: --version
+          skip-save-cache: false
+
+      - name: Check formatting and lint
+        run: |
+          make format-check
+          make lint
 
       - name: Discover top-level containers (Dockerfile && not .disabled)
         id: discover

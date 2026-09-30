@@ -9,6 +9,10 @@ export PKG
 HTTP_PROXY=
 HTTPS_PROXY=
 NO_PROXY=
+# Set BUILD_CONTEXTS per service when a Dockerfile consumes named contexts.
+BUILD_CONTEXTS=
+# BUILD_NETWORK wins; otherwise proxy builds retain the historical host-network fallback.
+BUILD_NETWORK ?= $(if $(or $(HTTP_PROXY),$(HTTPS_PROXY)),host)
 
 include vars.mk
 
@@ -31,6 +35,7 @@ IMAGE_TO_SAVE ?= $(NAME):$(TAG)
 # Default image preparation commands
 define DEFAULT_PREPARE_IMAGE
 	docker buildx build . -t $(NAME):$(TAG) \
+		$(BUILD_CONTEXTS) \
 		--platform linux/amd64 \
 		--output type=docker,rewrite-timestamp=true \
 		--provenance=false \
@@ -38,7 +43,7 @@ define DEFAULT_PREPARE_IMAGE
 		--load \
 		--build-arg uid=2000 \
 		--build-arg version=$(VERSION) \
-		$(if $(or $(HTTP_PROXY),$(HTTPS_PROXY)),--network host) \
+		$(if $(BUILD_NETWORK),--network $(BUILD_NETWORK)) \
 		$(if $(HTTP_PROXY), --build-arg HTTP_PROXY=$(HTTP_PROXY)) \
 		$(if $(HTTPS_PROXY), --build-arg HTTPS_PROXY=$(HTTPS_PROXY)) \
 		$(if $(NO_PROXY), --build-arg NO_PROXY=$(NO_PROXY))
