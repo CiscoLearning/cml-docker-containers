@@ -10,6 +10,7 @@ import (
 
 	"github.com/cisco-open/cml-docker-containers/tools/service-provisioner/internal/app"
 	"github.com/cisco-open/cml-docker-containers/tools/service-provisioner/internal/render"
+	"github.com/cisco-open/cml-docker-containers/tools/service-provisioner/internal/schema"
 )
 
 func main() {
@@ -21,13 +22,13 @@ func main() {
 
 func run(args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
-		return errors.New("expected command: generate")
+		return errors.New("expected command: validate or generate")
 	}
-	if args[0] != "generate" {
+	if args[0] != "validate" && args[0] != "generate" {
 		return fmt.Errorf("unknown command %q", args[0])
 	}
 
-	flags := flag.NewFlagSet("generate", flag.ContinueOnError)
+	flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	service := flags.String("service", "", "service name")
 	input := flags.String("input", "", "provisioning JSON path")
@@ -38,8 +39,11 @@ func run(args []string, stdout, stderr io.Writer) error {
 	if flags.NArg() != 0 {
 		return fmt.Errorf("unexpected arguments: %v", flags.Args())
 	}
-	if *service == "" || *input == "" || *outputDir == "" {
-		return errors.New("--service, --input, and --output-dir are required")
+	if *service == "" || *input == "" {
+		return errors.New("--service and --input are required")
+	}
+	if args[0] == "generate" && *outputDir == "" {
+		return errors.New("--output-dir is required for generate")
 	}
 
 	provision, err := app.Load(*input)
@@ -48,6 +52,15 @@ func run(args []string, stdout, stderr io.Writer) error {
 	}
 	if err := app.ValidateVersion(provision); err != nil {
 		return err
+	}
+	if err := schema.Validate(*service, provision); err != nil {
+		return err
+	}
+	if args[0] == "validate" {
+		if _, err := fmt.Fprintf(stdout, "validated %s provisioning\n", *service); err != nil {
+			return fmt.Errorf("write status: %w", err)
+		}
+		return nil
 	}
 	if err := os.MkdirAll(*outputDir, 0o755); err != nil {
 		return fmt.Errorf("create output directory: %w", err)

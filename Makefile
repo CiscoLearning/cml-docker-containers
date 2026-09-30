@@ -9,7 +9,17 @@ LVIMAGES := BUILD/debian/$(PKG)/var/lib/libvirt/images
 TS ?= $(shell date -u +%Y%m%d)
  
 SHELL_FILES := $(shell find scripts tests -type f -name '*.sh' -print 2>/dev/null)
-.PHONY: build test format format-check lint $(SUBDIRS)
+.PHONY: build test format format-check lint schema-sync schema-check $(SUBDIRS)
+
+DNSMASQ_SCHEMA := containers/dnsmasq/schema.json
+DNSMASQ_EMBED_SCHEMA := tools/service-provisioner/internal/schema/dnsmasq.json
+
+schema-sync:
+	@cp $(DNSMASQ_SCHEMA) $(DNSMASQ_EMBED_SCHEMA)
+
+schema-check:
+	@test ! -L $(DNSMASQ_SCHEMA) && test ! -L $(DNSMASQ_EMBED_SCHEMA)
+	@cmp -s $(DNSMASQ_SCHEMA) $(DNSMASQ_EMBED_SCHEMA)
 build: $(SUBDIRS)
 
 .PHONY: format
@@ -28,7 +38,7 @@ lint:
 	@shellcheck -x -P . $(SHELL_FILES)
 
 .PHONY: test
-test:
+test: schema-check
 	@cd tools/service-provisioner && go test ./...
 	@TEST_VERBOSE="$(if $(TEST_VERBOSE),$(TEST_VERBOSE),1)" tests/latest-functions-test.sh
 	@TEST_VERBOSE="$(if $(TEST_VERBOSE),$(TEST_VERBOSE),1)" tests/get-version-test.sh

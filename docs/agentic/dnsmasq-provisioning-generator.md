@@ -68,7 +68,7 @@ There is no top-level `progress.md` convention in this repository. Progress is t
 | 6 | The CML UI consumes immutable `schema.json` plus editable `provision.json`; it does not receive dnsmasq-specific frontend code. | Service semantics belong to this repository; `simple` remains generic. |
 | 7 | CML artifact installation is tested only after image and generated YAML artifacts are built. | The meaningful acceptance target is the real CML/container boundary, not a package-only mock. |
 | 8 | Evaluate `github.com/santhosh-tekuri/jsonschema/v6` in a small implementation spike before adoption; do not reuse `simple`'s old `github.com/xeipuuv/gojsonschema` pseudo-version. | The provisioner must validate the same modern schema contract as CML without inheriting an older-draft dependency. |
-| 9 | The canonical schema is `containers/dnsmasq/schema.json`; the provisioner embeds or loads that exact schema, exposes `validate`, and makes `generate` validate first. | One schema prevents CML/runtime contract drift and makes startup validation fail closed. |
+| 9 | The canonical schema is the regular file `containers/dnsmasq/schema.json`; `tools/service-provisioner/internal/schema/dnsmasq.json` is a regular generated embed copy, kept byte-identical by `make schema-sync` / `make schema-check`. The provisioner embeds the copy, exposes `validate`, and makes `generate` validate first. | The container-owned schema is the CML/runtime contract; deterministic synchronization satisfies Go's regular-file `go:embed` requirement without reversing ownership. |
 
 ## Schema validator decision and spike
 
@@ -89,7 +89,7 @@ The spike must establish:
 - equivalent representative outcomes from CML's `@cfworker/json-schema` validator;
 - any supported-subset or error-shape difference, documented before adoption.
 
-Do not maintain a separate Go-authored schema contract. Go structs remain renderer input after JSON Schema validation; the canonical schema is shared by the generated CML node definition and runtime provisioner.
+Do not maintain a separate Go-authored schema contract. Go structs remain renderer input after JSON Schema validation. The container-owned canonical schema is copied to the regular Go embed path with `make schema-sync`; `make schema-check` and tests reject symlinks or byte drift. The canonical schema is shared by the generated CML node definition and runtime provisioner.
 
 The provisioner interface is:
 
@@ -326,7 +326,7 @@ The exact artifact installation command is intentionally not stated until discov
 
 ## Acceptance criteria
 
-- [ ] `containers/dnsmasq/schema.json` defines a bounded DNS-only contract with required version, interfaces, safety/cache settings, upstream/split DNS, and local records; no DHCP/PXE/TFTP/raw config fields.
+- [ ] `containers/dnsmasq/schema.json` is the regular canonical file defining a bounded DNS-only contract with required integer version, interfaces, safety/cache settings, IPv4/IPv6 upstream/split DNS, and local records; the regular embed copy is byte-identical and verified by `make schema-check`; no DHCP/PXE/TFTP/raw config fields.
 - [ ] A health/adoption spike selects and pins a maintained `github.com/santhosh-tekuri/jsonschema/v6` version; `simple`'s old `github.com/xeipuuv/gojsonschema` pseudo-version is not reused.
 - [ ] The provisioner compiles/embeds or loads the canonical `containers/dnsmasq/schema.json` as Draft 2020-12 and exposes `validate --service dnsmasq`.
 - [ ] `generate --service dnsmasq` invokes the same schema validation first; invalid schema/version input writes no generated configuration.

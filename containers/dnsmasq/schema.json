@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cml.dev/schemas/dnsmasq-provisioning-v1.json",
+  "title": "Dnsmasq DNS provisioning",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "provisioningVersion",
+    "interfaces",
+    "dns"
+  ],
+  "properties": {
+    "provisioningVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "interfaces": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_.:-]+$"
+      }
+    },
+    "dns": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "domain": {
+          "type": "string",
+          "pattern": "^[^\\s/\\r\\n]+$"
+        },
+        "expandHosts": {
+          "type": "boolean"
+        },
+        "domainNeeded": {
+          "type": "boolean"
+        },
+        "bogusPrivate": {
+          "type": "boolean"
+        },
+        "cacheSize": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000
+        },
+        "upstreams": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "address"
+            ],
+            "properties": {
+              "address": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "format": "ipv4"
+                  },
+                  {
+                    "type": "string",
+                    "format": "ipv6"
+                  }
+                ]
+              },
+              "domain": {
+                "type": "string",
+                "pattern": "^[^\\s/\\r\\n]+$"
+              }
+            }
+          }
+        },
+        "localRecords": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "names",
+              "addresses"
+            ],
+            "properties": {
+              "names": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[^\\s,\\r\\n/]+$"
+                }
+              },
+              "addresses": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "format": "ipv4"
+                    },
+                    {
+                      "type": "string",
+                      "format": "ipv6"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

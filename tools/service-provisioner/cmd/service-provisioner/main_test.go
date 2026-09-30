@@ -4,9 +4,113 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
+
+func TestValidateAcceptsValidInputWithoutOutputDir(t *testing.T) {
+	t.Parallel()
+
+	tempDir := t.TempDir()
+	inputPath := filepath.Join(tempDir, "provision.json")
+	input := `{"provisioningVersion":1,"interfaces":["eth1"],"dns":{}}`
+	if err := os.WriteFile(inputPath, []byte(input), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+	err := run([]string{"validate", "--service", "dnsmasq", "--input", inputPath}, &stdout, &stderr)
+	if err != nil {
+		t.Fatalf("run() error = %v; stderr = %s", err, stderr.String())
+	}
+	if got, want := stdout.String(), "validated dnsmasq provisioning\n"; got != want {
+		t.Errorf("stdout = %q, want %q", got, want)
+	}
+	if _, err := os.Stat(filepath.Join(tempDir, "generated")); !os.IsNotExist(err) {
+		t.Errorf("validate created output directory: %v", err)
+	}
+}
+
+func TestValidateRejectsInvalidInputWithoutWriting(t *testing.T) {
+	t.Parallel()
+
+	tempDir := t.TempDir()
+	inputPath := filepath.Join(tempDir, "provision.json")
+	if err := os.WriteFile(inputPath, []byte(`{"provisioningVersion":1,"interfaces":["eth1"],"dns":{"unexpected":true}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	outputDir := filepath.Join(tempDir, "generated")
+	err := run([]string{"validate", "--service", "dnsmasq", "--input", inputPath}, &bytes.Buffer{}, &bytes.Buffer{})
+	if err == nil || !strings.Contains(err.Error(), "additional properties 'unexpected' not allowed") {
+		t.Errorf("run() error = %v", err)
+	}
+	if _, statErr := os.Stat(outputDir); !os.IsNotExist(statErr) {
+		t.Errorf("output directory exists after validation failure: %v", statErr)
+	}
+}
+
+func TestCommandArgumentBehavior(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{name: "unknown command", args: []string{"inspect"}, want: `unknown command "inspect"`},
+		{name: "missing input", args: []string{"validate", "--service", "dnsmasq"}, want: "--service and --input are required"},
+		{name: "generate requires output", args: []string{"generate", "--service", "dnsmasq", "--input", "input.json"}, want: "--output-dir is required for generate"},
+		{name: "unexpected argument", args: []string{"validate", "--service", "dnsmasq", "--input", "input.json", "extra"}, want: "unexpected arguments: [extra]"},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			err := run(testCase.args, &bytes.Buffer{}, &bytes.Buffer{})
+			if err == nil || !strings.Contains(err.Error(), testCase.want) {
+				t.Errorf("run() error = %v, want containing %q", err, testCase.want)
+			}
+		})
+	}
+}
+
+func TestSchemaEmbedTargetAndContainerLinkAreValid(t *testing.T) {
+	t.Parallel()
+
+	_, sourceFile, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("runtime.Caller failed")
+	}
+	root := filepath.Clean(filepath.Join(filepath.Dir(sourceFile), "..", "..", "..", ".."))
+	embedTarget := filepath.Join(root, "tools", "service-provisioner", "internal", "schema", "dnsmasq.json")
+	info, err := os.Lstat(embedTarget)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		t.Fatalf("embed target is a symlink: %s", embedTarget)
+	}
+
+	containerSchema := filepath.Join(root, "containers", "dnsmasq", "schema.json")
+	linkInfo, err := os.Lstat(containerSchema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if linkInfo.Mode()&os.ModeSymlink != 0 {
+		t.Fatalf("container schema is a symlink: %s", containerSchema)
+	}
+	containerSchemaBytes, err := os.ReadFile(containerSchema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	embedSchemaBytes, err := os.ReadFile(embedTarget)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(containerSchemaBytes, embedSchemaBytes) {
+		t.Fatalf("container and embedded schemas differ")
+	}
+}
 
 func TestGenerateWritesCanonicalProvision(t *testing.T) {
 	t.Parallel()
@@ -66,6 +170,7 @@ func TestGenerateRejectsMissingOrUnknownVersion(t *testing.T) {
 		{name: "missing", input: `{}`, want: "provisioningVersion is required"},
 		{name: "unknown", input: `{"provisioningVersion":2}`, want: "unsupported provisioningVersion 2"},
 		{name: "wrong type", input: `{"provisioningVersion":"1"}`, want: "provisioningVersion must be an integer"},
+		{name: "decimal", input: `{"provisioningVersion":1.5}`, want: "provisioningVersion must be an integer"},
 		{name: "not object", input: `[]`, want: "provisioning document must be an object"},
 	}
 	for _, testCase := range cases {
@@ -96,10 +201,10 @@ func TestGenerateRejectsInvalidDNSValues(t *testing.T) {
 		input string
 		want  string
 	}{
-		{name: "missing interface", input: `{"provisioningVersion":1,"dns":{}}`, want: "requires at least one interface"},
-		{name: "invalid upstream", input: `{"provisioningVersion":1,"interfaces":["eth1"],"dns":{"upstreams":[{"address":"not-an-ip"}]}}`, want: "invalid DNS upstream address"},
-		{name: "invalid local record", input: `{"provisioningVersion":1,"interfaces":["eth1"],"dns":{"localRecords":[{"names":["router"],"addresses":["not-an-ip"]}]}}`, want: "invalid local DNS record address"},
-		{name: "unknown property", input: `{"provisioningVersion":1,"interfaces":["eth1"],"dns":{"unexpected":true}}`, want: "unknown field \"unexpected\""},
+		{name: "missing interface", input: `{"provisioningVersion":1,"dns":{}}`, want: "missing property 'interfaces'"},
+		{name: "invalid upstream", input: `{"provisioningVersion":1,"interfaces":["eth1"],"dns":{"upstreams":[{"address":"not-an-ip"}]}}`, want: "not valid ipv4"},
+		{name: "invalid local record", input: `{"provisioningVersion":1,"interfaces":["eth1"],"dns":{"localRecords":[{"names":["router"],"addresses":["not-an-ip"]}]}}`, want: "not valid"},
+		{name: "unknown property", input: `{"provisioningVersion":1,"interfaces":["eth1"],"dns":{"unexpected":true}}`, want: "additional properties 'unexpected' not allowed"},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -108,15 +213,43 @@ func TestGenerateRejectsInvalidDNSValues(t *testing.T) {
 			if err := os.WriteFile(inputPath, []byte(testCase.input), 0o644); err != nil {
 				t.Fatal(err)
 			}
+			outputDir := filepath.Join(tempDir, "generated")
 			err := run(
-				[]string{"generate", "--service", "dnsmasq", "--input", inputPath, "--output-dir", filepath.Join(tempDir, "generated")},
+				[]string{"generate", "--service", "dnsmasq", "--input", inputPath, "--output-dir", outputDir},
 				&bytes.Buffer{},
 				&bytes.Buffer{},
 			)
 			if err == nil || !strings.Contains(err.Error(), testCase.want) {
 				t.Errorf("run() error = %v, want containing %q", err, testCase.want)
 			}
+			if _, statErr := os.Stat(outputDir); !os.IsNotExist(statErr) {
+				t.Errorf("output directory exists after schema failure: %v", statErr)
+			}
 		})
+	}
+}
+
+func TestGenerateAcceptsIPv6DNSValues(t *testing.T) {
+	t.Parallel()
+
+	tempDir := t.TempDir()
+	inputPath := filepath.Join(tempDir, "provision.json")
+	input := `{"provisioningVersion":1,"interfaces":["eth1"],"dns":{"upstreams":[{"address":"2001:db8::1"}],"localRecords":[{"names":["router"],"addresses":["2001:db8::2"]}]}}`
+	if err := os.WriteFile(inputPath, []byte(input), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	outputDir := filepath.Join(tempDir, "generated")
+	if err := run([]string{"generate", "--service", "dnsmasq", "--input", inputPath, "--output-dir", outputDir}, &bytes.Buffer{}, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	generated, err := os.ReadFile(filepath.Join(outputDir, "dnsmasq.conf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"server=2001:db8::1", "host-record=router,2001:db8::2"} {
+		if !strings.Contains(string(generated), want) {
+			t.Errorf("generated config = %q, want %q", generated, want)
+		}
 	}
 }
 
