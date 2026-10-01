@@ -84,6 +84,9 @@ jobs:
       - name: Run tests
         run: make test
 
+      - name: Test dnsmasq provisioning image
+        run: make test-dnsmasq-provisioning
+
       - name: Scan images (non-blocking baseline)
         uses: ./.github/actions/scan-images
 

@@ -1,0 +1,23 @@
+{
+  "provisioningVersion": 1,
+  "interfaces": [
+    "eth0"
+  ],
+  "dns": {
+    "domainNeeded": true,
+    "bogusPrivate": true,
+    "cacheSize": 150,
+    "localRecords": [
+      {
+        "name": "router.lab.example",
+        "aliases": [
+          "router"
+        ],
+        "addresses": [
+          "192.0.2.1",
+          "2001:db8::1"
+        ]
+      }
+    ]
+  }
+}

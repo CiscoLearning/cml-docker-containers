@@ -1,3 +1,8 @@
+# All recipe shells must fail on an unsuccessful command or pipeline. Docker image
+# exports are pipelines, so pipefail prevents gzip from masking docker save errors.
+SHELL := /bin/bash
+.SHELLFLAGS := -eu -o pipefail -c
+
 .PHONY: all
 all: build
 
@@ -54,8 +59,13 @@ $(DNT)/$(NTAG).tar.gz: Dockerfile | $(DNT)
 		echo "Skipping build in $(CURDIR): .disabled present"; \
 	else \
 		echo "Preparing image for $(NAME):$(TAG)"; \
+		rm -f "$@"; \
+		tmp="$@.tmp.$$$$"; \
+		trap 'rm -f "$$tmp"' EXIT; \
 		$(if $(PREPARE_IMAGE_CMD),$(PREPARE_IMAGE_CMD),$(DEFAULT_PREPARE_IMAGE)); \
-		docker save $(IMAGE_TO_SAVE) | gzip - > "$@"; \
+		docker save $(IMAGE_TO_SAVE) | gzip - > "$$tmp"; \
+		mv "$$tmp" "$@"; \
+		trap - EXIT; \
 	fi
 
 .PHONY: build

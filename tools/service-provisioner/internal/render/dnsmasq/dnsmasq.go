@@ -21,7 +21,7 @@ type Provision struct {
 
 type DNS struct {
 	BogusPrivate bool       `json:"bogusPrivate"`
-	CacheSize    int        `json:"cacheSize"`
+	CacheSize    *int       `json:"cacheSize"`
 	Domain       string     `json:"domain"`
 	DomainNeeded bool       `json:"domainNeeded"`
 	ExpandHosts  bool       `json:"expandHosts"`
@@ -30,8 +30,9 @@ type DNS struct {
 }
 
 type Record struct {
+	Name      string   `json:"name"`
+	Aliases   []string `json:"aliases"`
 	Addresses []string `json:"addresses"`
-	Names     []string `json:"names"`
 }
 
 type Upstream struct {
@@ -67,7 +68,7 @@ func validate(provision Provision) error {
 			return fmt.Errorf("invalid interface name %q", name)
 		}
 	}
-	if provision.DNS.CacheSize < 0 {
+	if provision.DNS.CacheSize != nil && *provision.DNS.CacheSize < 0 {
 		return fmt.Errorf("dns.cacheSize must not be negative")
 	}
 	for _, upstream := range provision.DNS.Upstreams {
@@ -79,10 +80,10 @@ func validate(provision Provision) error {
 		}
 	}
 	for _, record := range provision.DNS.LocalRecords {
-		if len(record.Names) == 0 || len(record.Addresses) == 0 {
-			return fmt.Errorf("each local DNS record requires names and addresses")
+		if strings.TrimSpace(record.Name) == "" || len(record.Addresses) == 0 {
+			return fmt.Errorf("each local DNS record requires a name and addresses")
 		}
-		for _, name := range record.Names {
+		for _, name := range append([]string{record.Name}, record.Aliases...) {
 			if strings.TrimSpace(name) == "" || strings.ContainsAny(name, "\r\n, ") {
 				return fmt.Errorf("invalid local DNS record name %q", name)
 			}
@@ -120,8 +121,8 @@ func renderConfig(provision Provision) (string, error) {
 		}
 		lines = append(lines, "domain="+provision.DNS.Domain)
 	}
-	if provision.DNS.CacheSize != 0 {
-		lines = append(lines, fmt.Sprintf("cache-size=%d", provision.DNS.CacheSize))
+	if provision.DNS.CacheSize != nil {
+		lines = append(lines, fmt.Sprintf("cache-size=%d", *provision.DNS.CacheSize))
 	}
 
 	upstreams := append([]Upstream(nil), provision.DNS.Upstreams...)
@@ -137,7 +138,8 @@ func renderConfig(provision Provision) (string, error) {
 	}
 
 	for _, record := range provision.DNS.LocalRecords {
-		lines = append(lines, "host-record="+strings.Join(append(record.Names, record.Addresses...), ","))
+		names := append([]string{record.Name}, record.Aliases...)
+		lines = append(lines, "host-record="+strings.Join(append(names, record.Addresses...), ","))
 	}
 	return strings.Join(lines, "\n") + "\n", nil
 }

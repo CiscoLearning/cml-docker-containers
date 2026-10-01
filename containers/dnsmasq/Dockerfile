@@ -17,8 +17,9 @@ RUN apt-get update && \
   apt-get clean && \
   rm -rf /var/lib/apt/lists/*
 
-COPY dnsmasq.conf /etc/dnsmasq.conf
 COPY --from=service-provisioner-builder /service-provisioner /usr/local/bin/service-provisioner
+COPY start.sh /usr/local/bin/start.sh
+RUN chmod +x /usr/local/bin/start.sh
 
-CMD ["dnsmasq", "--no-daemon", "--log-queries", "--log-dhcp", "--log-facility=-"]
+ENTRYPOINT ["/usr/local/bin/start.sh"]
 

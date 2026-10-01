@@ -12,38 +12,55 @@
   "properties": {
     "provisioningVersion": {
       "type": "integer",
-      "const": 1
+      "const": 1,
+      "x-ui": {
+        "hidden": true
+      }
     },
     "interfaces": {
+      "title": "Interfaces",
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,
       "items": {
+        "title": "Interface",
+        "description": "Linux interface name, for example eth0, eth1, or ens3.",
         "type": "string",
         "pattern": "^[A-Za-z0-9_.:-]+$"
       }
     },
     "dns": {
+      "title": "DNS",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "domain": {
           "type": "string",
-          "pattern": "^[^\\s/\\r\\n]+$"
+          "pattern": "^[^\\s/\\r\\n]+$",
+          "title": "Local DNS Domain",
+          "description": "Domain appended to local host names when Expand Host Names is enabled."
         },
         "expandHosts": {
-          "type": "boolean"
+          "type": "boolean",
+          "title": "Expand Host Names",
+          "description": "Append the configured local domain to names read from local records."
         },
         "domainNeeded": {
-          "type": "boolean"
+          "type": "boolean",
+          "title": "Require Domain",
+          "description": "Do not forward single-label names to upstream DNS servers."
         },
         "bogusPrivate": {
-          "type": "boolean"
+          "type": "boolean",
+          "title": "Block Private Reverse Lookups",
+          "description": "Do not forward reverse-DNS lookups for private IPv4 ranges to upstream servers."
         },
         "cacheSize": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 100000
+          "maximum": 100000,
+          "title": "DNS Cache Size",
+          "description": "Maximum number of DNS responses to keep in the cache. Set 0 to disable caching."
         },
         "upstreams": {
           "type": "array",
@@ -57,40 +74,58 @@
               "address": {
                 "oneOf": [
                   {
+                    "title": "IPv4",
                     "type": "string",
                     "format": "ipv4"
                   },
                   {
+                    "title": "IPv6",
                     "type": "string",
                     "format": "ipv6"
                   }
-                ]
+                ],
+                "title": "Address",
+                "description": "IPv4 or IPv6 address of an upstream DNS server."
               },
               "domain": {
                 "type": "string",
-                "pattern": "^[^\\s/\\r\\n]+$"
+                "pattern": "^[^\\s/\\r\\n]+$",
+                "title": "Domain Filter",
+                "description": "Optional domain whose queries should use this upstream server."
               }
             }
-          }
+          },
+          "title": "Upstream DNS Servers",
+          "description": "DNS servers used for queries not answered by local records."
         },
         "localRecords": {
           "type": "array",
+          "x-ui": {
+            "itemLabelProperty": "name"
+          },
           "items": {
             "type": "object",
             "additionalProperties": false,
             "required": [
-              "names",
+              "name",
               "addresses"
             ],
             "properties": {
-              "names": {
+              "name": {
+                "title": "Name",
+                "type": "string",
+                "pattern": "^[^\\s,\\r\\n/]+$",
+                "description": "Primary DNS name served by this record."
+              },
+              "aliases": {
+                "title": "Aliases",
                 "type": "array",
-                "minItems": 1,
                 "uniqueItems": true,
                 "items": {
                   "type": "string",
                   "pattern": "^[^\\s,\\r\\n/]+$"
-                }
+                },
+                "description": "Additional DNS names served by this record."
               },
               "addresses": {
                 "type": "array",
@@ -99,18 +134,24 @@
                 "items": {
                   "oneOf": [
                     {
+                      "title": "IPv4",
                       "type": "string",
                       "format": "ipv4"
                     },
                     {
+                      "title": "IPv6",
                       "type": "string",
                       "format": "ipv6"
                     }
                   ]
-                }
+                },
+                "title": "Addresses",
+                "description": "IPv4 and/or IPv6 addresses returned for the primary name and aliases."
               }
             }
-          }
+          },
+          "title": "Local DNS Records",
+          "description": "Names and addresses served directly by this dnsmasq instance."
         }
       }
     }
