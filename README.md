@@ -164,6 +164,53 @@ Notes:
 - Always build modules before `make iso` so their tarballs and YAMLs exist; otherwise, symlink targets will be missing.
 - If group assignments or files changed, run `make clean-iso` before rebuilding ISOs to avoid stale links.
 
+## Building dnsmasq and FreeRADIUS locally
+
+Build the two service images and their node definitions with Docker BuildKit using
+host networking (useful when the host provides the required package/network access):
+
+```sh
+# dnsmasq: synchronize and verify all schema copies first, then build artifacts
+make schema-sync
+make schema-check
+make -C containers/dnsmasq build BUILD_NETWORK=host
+
+# FreeRADIUS: build the image and generate its legacy node definition
+make -C containers/freeradius build BUILD_NETWORK=host
+```
+
+`BUILD_NETWORK=host` is passed to the Docker BuildKit build as `--network host`.
+The `build` target builds the image tarball and generates the node definition. To
+force a rebuild of an image whose Dockerfile inputs are already cached, use:
+
+```sh
+make -B -C containers/dnsmasq build BUILD_NETWORK=host
+make -B -C containers/freeradius build BUILD_NETWORK=host
+```
+
+Generated artifacts are written below:
+
+```plain
+BUILD/debian/refplat-images-docker/var/lib/libvirt/images/
+├── node-definitions/dnsmasq.yaml
+├── node-definitions/radius.yaml
+├── virl-base-images/dnsmasq-<version>/dnsmasq-<version>.tar.gz
+└── virl-base-images/radius-<version>/radius-<version>.tar.gz
+```
+
+The canonical dnsmasq schema is `containers/dnsmasq/schema.json`. Run
+`make schema-sync` to update both the Go embed copy and the literal schema embedded
+in `containers/dnsmasq/node-definition`; run `make schema-check` to verify all
+three copies are byte-identical. The generated `dnsmasq.yaml` should be uploaded
+as the node definition after schema changes.
+
+The current repository FreeRADIUS node definition is intentionally still the
+legacy configuration contract (`radiusd.conf`, `users`, and `boot.sh`). The local
+`simple/radius.yaml` fixture is a separate schema-driven `provision.json` contract
+and is not yet backed by a FreeRADIUS materializer/generator in this repository.
+Do not replace the legacy definition with that fixture until the generator and
+runtime mount contract are implemented and tested.
+
 ## Results (what is produced & where)
 
 - Running the tooling produces image tarballs and YAML definitions under:

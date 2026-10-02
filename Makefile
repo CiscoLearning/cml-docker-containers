@@ -13,13 +13,14 @@ SHELL_FILES := $(shell find scripts tests -type f -name '*.sh' -print 2>/dev/nul
 
 DNSMASQ_SCHEMA := containers/dnsmasq/schema.json
 DNSMASQ_EMBED_SCHEMA := tools/service-provisioner/internal/schema/dnsmasq.json
+DNSMASQ_SCHEMA_SYNC := scripts/sync-dnsmasq-schema.py
 
 schema-sync:
-	@cp $(DNSMASQ_SCHEMA) $(DNSMASQ_EMBED_SCHEMA)
+	@$(DNSMASQ_SCHEMA_SYNC) sync
 
 schema-check:
 	@test ! -L $(DNSMASQ_SCHEMA) && test ! -L $(DNSMASQ_EMBED_SCHEMA)
-	@cmp -s $(DNSMASQ_SCHEMA) $(DNSMASQ_EMBED_SCHEMA)
+	@$(DNSMASQ_SCHEMA_SYNC) check
 build: $(SUBDIRS)
 
 .PHONY: format

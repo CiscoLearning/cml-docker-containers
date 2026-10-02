@@ -32,7 +32,10 @@ configuration:
           {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "$id": "https://cml.dev/schemas/dnsmasq-provisioning-v1.json",
-            "title": "Dnsmasq DNS provisioning",
+            "title": "dnsmasq Provisioning",
+            "x-ui": {
+              "rootGroupTitle": "General"
+            },
             "type": "object",
             "additionalProperties": false,
             "required": [
@@ -185,6 +188,215 @@ configuration:
                     "description": "Names and addresses served directly by this dnsmasq instance."
                   }
                 }
+              },
+              "dhcp": {
+                "title": "DHCPv4",
+                "description": "Optional DHCPv4 address allocation and common client options.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "pools"
+                ],
+                "properties": {
+                  "authoritative": {
+                    "title": "Authoritative DHCP Server",
+                    "description": "Enable only when this server is the authoritative DHCP server for its subnets.",
+                    "type": "boolean"
+                  },
+                  "pools": {
+                    "title": "Address Pools",
+                    "description": "Dynamic IPv4 address ranges served on configured interfaces.",
+                    "type": "array",
+                    "minItems": 1,
+                    "x-ui": {
+                      "itemLabelProperty": "id"
+                    },
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "interface",
+                        "subnet",
+                        "start",
+                        "end",
+                        "leaseTime"
+                      ],
+                      "properties": {
+                        "id": {
+                          "title": "Pool Name",
+                          "description": "A stable name for this address pool.",
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_.-]+$"
+                        },
+                        "interface": {
+                          "title": "Interface",
+                          "description": "Interface on which this pool serves DHCP clients.",
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_.:-]+$"
+                        },
+                        "subnet": {
+                          "title": "Subnet",
+                          "description": "IPv4 network in CIDR notation, for example 192.0.2.0/24.",
+                          "type": "string",
+                          "pattern": "^(?:25[0-5]|2[0-4][0-9]|1?[0-9]{1,2})(?:\\.(?:25[0-5]|2[0-4][0-9]|1?[0-9]{1,2})){3}/(?:[0-9]|[12][0-9]|3[0-2])$"
+                        },
+                        "start": {
+                          "title": "First Address",
+                          "description": "First dynamic IPv4 address in this pool.",
+                          "type": "string",
+                          "format": "ipv4"
+                        },
+                        "end": {
+                          "title": "Last Address",
+                          "description": "Last dynamic IPv4 address in this pool.",
+                          "type": "string",
+                          "format": "ipv4"
+                        },
+                        "leaseTime": {
+                          "title": "Lease Time",
+                          "description": "Lease duration in seconds, minutes (m), hours (h), days (d), weeks (w), or infinite.",
+                          "type": "string",
+                          "pattern": "^(?:[1-9][0-9]*|[1-9][0-9]*[mhdw]|infinite)$"
+                        },
+                        "options": {
+                          "$ref": "#/$defs/dhcpOptions"
+                        }
+                      }
+                    }
+                  },
+                  "reservations": {
+                    "title": "Static Reservations",
+                    "description": "Fixed IPv4 allocations identified by a MAC address or DHCP client identifier.",
+                    "type": "array",
+                    "x-ui": {
+                      "itemLabelProperty": "id"
+                    },
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "address"
+                      ],
+                      "properties": {
+                        "id": {
+                          "title": "Reservation Name",
+                          "description": "A stable name for this reservation.",
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_.-]+$"
+                        },
+                        "macAddress": {
+                          "title": "MAC Address",
+                          "description": "Client hardware address, for example 52:54:00:12:34:56.",
+                          "type": "string",
+                          "pattern": "^(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$"
+                        },
+                        "clientId": {
+                          "title": "Client Identifier",
+                          "description": "DHCP client identifier when a MAC address is not appropriate.",
+                          "type": "string",
+                          "pattern": "^[^\\s,\\r\\n]+$"
+                        },
+                        "address": {
+                          "title": "Reserved Address",
+                          "description": "Fixed IPv4 address assigned to this client.",
+                          "type": "string",
+                          "format": "ipv4"
+                        },
+                        "hostname": {
+                          "title": "Hostname",
+                          "description": "Optional hostname assigned with the reservation.",
+                          "type": "string",
+                          "pattern": "^[^\\s,\\r\\n/]+$"
+                        },
+                        "leaseTime": {
+                          "title": "Lease Time",
+                          "description": "Optional lease duration in dnsmasq duration format, or infinite.",
+                          "type": "string",
+                          "pattern": "^(?:[1-9][0-9]*|[1-9][0-9]*[mhdw]|infinite)$"
+                        }
+                      },
+                      "oneOf": [
+                        {
+                          "title": "MAC Address",
+                          "required": ["macAddress"],
+                          "not": { "required": ["clientId"] }
+                        },
+                        {
+                          "title": "Client Identifier",
+                          "required": ["clientId"],
+                          "not": { "required": ["macAddress"] }
+                        }
+                      ]
+                    }
+                  },
+                  "options": {
+                    "$ref": "#/$defs/dhcpOptions"
+                  }
+                }
+              }
+            },
+            "$defs": {
+              "dhcpOptions": {
+                "title": "DHCP Options",
+                "description": "Common DHCPv4 options sent to clients.",
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "routers": {
+                    "title": "Default Routers",
+                    "description": "IPv4 default gateway addresses sent to clients.",
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": { "type": "string", "format": "ipv4" }
+                  },
+                  "dnsServers": {
+                    "title": "DNS Servers",
+                    "description": "IPv4 DNS server addresses sent to clients.",
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": { "type": "string", "format": "ipv4" }
+                  },
+                  "domainSearch": {
+                    "title": "Domain Search List",
+                    "description": "DNS search domains sent to clients.",
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": { "type": "string", "pattern": "^[^\\s,\\r\\n/]+$" }
+                  },
+                  "ntpServers": {
+                    "title": "NTP Servers",
+                    "description": "IPv4 NTP server addresses sent to clients.",
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": { "type": "string", "format": "ipv4" }
+                  },
+                  "classlessStaticRoutes": {
+                    "title": "Classless Static Routes",
+                    "description": "Additional IPv4 routes sent to clients.",
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["destination", "gateway"],
+                      "properties": {
+                        "destination": {
+                          "title": "Destination",
+                          "description": "IPv4 destination network in CIDR notation.",
+                          "type": "string",
+                          "pattern": "^(?:25[0-5]|2[0-4][0-9]|1?[0-9]{1,2})(?:\\.(?:25[0-5]|2[0-4][0-9]|1?[0-9]{1,2})){3}/(?:[0-9]|[12][0-9]|3[0-2])$"
+                        },
+                        "gateway": {
+                          "title": "Gateway",
+                          "description": "IPv4 next-hop address for this route.",
+                          "type": "string",
+                          "format": "ipv4"
+                        }
+                      }
+                    }
+                  }
+                }
               }
             }
           }
@@ -214,8 +426,9 @@ configuration:
           # ip address add dev eth1 10.0.0.1/24
           # ip link set dev eth1 up
           #
-          # keep the next line to indicate that the machine is ready
+          # keep the next lines to indicate that the machine is ready
           echo "READY" >/dev/console
+          cat /run/dnsmasq/provisioning.log >/dev/console 2>/dev/null || true
           exit 0
       - name: mounts
         content: |-

@@ -62,10 +62,6 @@ func run(args []string, stdout, stderr io.Writer) error {
 		}
 		return nil
 	}
-	if err := os.MkdirAll(*outputDir, 0o755); err != nil {
-		return fmt.Errorf("create output directory: %w", err)
-	}
-
 	renderer, err := render.ForService(*service)
 	if err != nil {
 		return err

@@ -33,6 +33,74 @@ func TestValidateAcceptsValidInputWithoutOutputDir(t *testing.T) {
 	}
 }
 
+func TestValidateAcceptsDHCPv4SchemaSliceWithoutOutputDir(t *testing.T) {
+	t.Parallel()
+
+	tempDir := t.TempDir()
+	inputPath := filepath.Join(tempDir, "provision.json")
+	input := `{
+  "provisioningVersion": 1,
+  "interfaces": ["eth0", "eth1"],
+  "dns": {},
+  "dhcp": {
+    "authoritative": true,
+    "pools": [{
+      "id": "users",
+      "interface": "eth1",
+      "subnet": "192.0.2.0/24",
+      "start": "192.0.2.100",
+      "end": "192.0.2.200",
+      "leaseTime": "12h",
+      "options": {
+        "routers": ["192.0.2.1"],
+        "dnsServers": ["192.0.2.53"],
+        "domainSearch": ["lab.example"],
+        "ntpServers": ["192.0.2.123"],
+        "classlessStaticRoutes": [{"destination": "198.51.100.0/24", "gateway": "192.0.2.1"}]
+      }
+    }],
+    "reservations": [{
+      "id": "router",
+      "macAddress": "52:54:00:12:34:56",
+      "address": "192.0.2.10",
+      "hostname": "router.lab.example",
+      "leaseTime": "infinite"
+    }]
+  }
+}`
+	if err := os.WriteFile(inputPath, []byte(input), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := run([]string{"validate", "--service", "dnsmasq", "--input", inputPath}, &bytes.Buffer{}, &bytes.Buffer{}); err != nil {
+		t.Fatalf("run() error = %v", err)
+	}
+}
+
+func TestValidateRejectsDHCPReservationWithBothIdentifiers(t *testing.T) {
+	t.Parallel()
+
+	tempDir := t.TempDir()
+	inputPath := filepath.Join(tempDir, "provision.json")
+	input := `{
+  "provisioningVersion": 1,
+  "interfaces": ["eth1"],
+  "dns": {},
+  "dhcp": {
+    "pools": [{"id": "users", "interface": "eth1", "subnet": "192.0.2.0/24", "start": "192.0.2.100", "end": "192.0.2.200", "leaseTime": "12h"}],
+    "reservations": [{"id": "router", "macAddress": "52:54:00:12:34:56", "clientId": "router", "address": "192.0.2.10"}]
+  }
+}`
+	if err := os.WriteFile(inputPath, []byte(input), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	err := run([]string{"validate", "--service", "dnsmasq", "--input", inputPath}, &bytes.Buffer{}, &bytes.Buffer{})
+	if err == nil || !strings.Contains(err.Error(), "oneOf") {
+		t.Errorf("run() error = %v, want DHCP reservation oneOf validation failure", err)
+	}
+}
+
 func TestValidateRejectsInvalidInputWithoutWriting(t *testing.T) {
 	t.Parallel()
 
@@ -313,5 +381,90 @@ func TestGenerateRejectsTrailingJSON(t *testing.T) {
 	)
 	if err == nil || !strings.Contains(err.Error(), "multiple JSON values") {
 		t.Errorf("run() error = %v, want multiple JSON values", err)
+	}
+}
+
+func TestGenerateDHCPv4WritesConfiguration(t *testing.T) {
+	t.Parallel()
+	tempDir := t.TempDir()
+	inputPath := filepath.Join(tempDir, "provision.json")
+	input := `{"provisioningVersion":1,"interfaces":["eth1"],"dns":{},"dhcp":{"authoritative":true,"pools":[{"id":"users","interface":"eth1","subnet":"192.0.2.0/24","start":"192.0.2.100","end":"192.0.2.200","leaseTime":"12h","options":{"routers":["192.0.2.1"],"dnsServers":["192.0.2.53"],"domainSearch":["lab.example"],"ntpServers":["192.0.2.123"],"classlessStaticRoutes":[{"destination":"198.51.100.0/24","gateway":"192.0.2.1"}]} }],"reservations":[{"id":"router","clientId":"router-1","address":"192.0.2.10","hostname":"router.lab.example","leaseTime":"infinite"}]}}`
+	if err := os.WriteFile(inputPath, []byte(input), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	outputDir := filepath.Join(tempDir, "generated")
+	if err := run([]string{"generate", "--service", "dnsmasq", "--input", inputPath, "--output-dir", outputDir}, &bytes.Buffer{}, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(outputDir, "dnsmasq.conf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"dhcp-authoritative", "dhcp-range=set:pool-users,192.0.2.100,192.0.2.200,255.255.255.0,12h", "dhcp-host=id:router-1,router.lab.example,192.0.2.10,infinite", "dhcp-option=tag:pool-users,option:router,192.0.2.1"} {
+		if !strings.Contains(string(got), want) {
+			t.Errorf("generated config missing %q:\n%s", want, got)
+		}
+	}
+}
+
+func TestGenerateDHCPv4WritesGlobalOptionsOnceAcrossPools(t *testing.T) {
+	t.Parallel()
+	tempDir := t.TempDir()
+	inputPath := filepath.Join(tempDir, "provision.json")
+	input := `{"provisioningVersion":1,"interfaces":["eth1","eth2"],"dns":{},"dhcp":{"options":{"dnsServers":["192.0.2.53"]},"pools":[{"id":"users","interface":"eth1","subnet":"192.0.2.0/24","start":"192.0.2.100","end":"192.0.2.110","leaseTime":"12h","options":{"routers":["192.0.2.1"]}},{"id":"guests","interface":"eth2","subnet":"198.51.100.0/24","start":"198.51.100.100","end":"198.51.100.110","leaseTime":"12h","options":{"routers":["198.51.100.1"]}}]}}`
+	if err := os.WriteFile(inputPath, []byte(input), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	outputDir := filepath.Join(tempDir, "generated")
+	if err := run([]string{"generate", "--service", "dnsmasq", "--input", inputPath, "--output-dir", outputDir}, &bytes.Buffer{}, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(outputDir, "dnsmasq.conf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	config := string(got)
+	for _, want := range []string{
+		"dhcp-option=option:dns-server,192.0.2.53",
+		"dhcp-option=tag:pool-users,option:router,192.0.2.1",
+		"dhcp-option=tag:pool-guests,option:router,198.51.100.1",
+	} {
+		if strings.Count(config, want) != 1 {
+			t.Errorf("generated config contains %d copies of %q, want exactly one:\n%s", strings.Count(config, want), want, config)
+		}
+	}
+}
+
+func TestGenerateRejectsDuplicateDHCPReservationIDs(t *testing.T) {
+	t.Parallel()
+	tempDir := t.TempDir()
+	inputPath := filepath.Join(tempDir, "provision.json")
+	input := `{"provisioningVersion":1,"interfaces":["eth1"],"dns":{},"dhcp":{"pools":[{"id":"users","interface":"eth1","subnet":"192.0.2.0/24","start":"192.0.2.100","end":"192.0.2.110","leaseTime":"12h"}],"reservations":[{"id":"duplicate","macAddress":"52:54:00:12:34:56","address":"192.0.2.10"},{"id":"duplicate","clientId":"client-2","address":"192.0.2.11"}]}}`
+	if err := os.WriteFile(inputPath, []byte(input), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	outputDir := filepath.Join(tempDir, "generated")
+	if err := run([]string{"generate", "--service", "dnsmasq", "--input", inputPath, "--output-dir", outputDir}, &bytes.Buffer{}, &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "duplicate DHCP reservation id") {
+		t.Fatalf("run() error = %v, want duplicate reservation ID error", err)
+	}
+	if _, statErr := os.Stat(outputDir); !os.IsNotExist(statErr) {
+		t.Fatalf("output directory exists after rejection: %v", statErr)
+	}
+}
+
+func TestGenerateRejectsInvalidDHCPBeforeWriting(t *testing.T) {
+	t.Parallel()
+	tempDir := t.TempDir()
+	inputPath := filepath.Join(tempDir, "provision.json")
+	input := `{"provisioningVersion":1,"interfaces":["eth1"],"dns":{},"dhcp":{"pools":[{"id":"users","interface":"eth1","subnet":"192.0.2.0/24","start":"192.0.2.200","end":"192.0.2.100","leaseTime":"12h"}]}}`
+	if err := os.WriteFile(inputPath, []byte(input), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	outputDir := filepath.Join(tempDir, "generated")
+	if err := run([]string{"generate", "--service", "dnsmasq", "--input", inputPath, "--output-dir", outputDir}, &bytes.Buffer{}, &bytes.Buffer{}); err == nil {
+		t.Fatal("expected invalid DHCP range error")
+	}
+	if _, statErr := os.Stat(outputDir); !os.IsNotExist(statErr) {
+		t.Fatalf("output directory exists after rejection: %v", statErr)
 	}
 }
