@@ -7,7 +7,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags=
 
 FROM debian:trixie-slim
 ENV DEBIAN_FRONTEND=noninteractive
-RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends freeradius freeradius-utils eapoltest tini expect && apt-get clean && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends freeradius freeradius-utils eapoltest tini && apt-get clean && rm -rf /var/lib/apt/lists/*
 COPY --from=service-provisioner-builder /service-provisioner /usr/local/bin/service-provisioner
 EXPOSE 1812/udp
 EXPOSE 1813/udp

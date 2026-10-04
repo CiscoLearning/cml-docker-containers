@@ -10,12 +10,39 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/cisco-open/cml-docker-containers/tools/service-provisioner/internal/app"
 )
+
+func TestGenerateWritesDebugMarker(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		debug bool
+		want  string
+	}{
+		{"enabled", true, "enabled\n"},
+		{"disabled by default", false, "disabled\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			input := `{"clients":[],"users":[],"authentication":{"mode":"local-pap"},"debug":` + strconv.FormatBool(tc.debug) + `}`
+			d := t.TempDir()
+			if err := runGenerate(input, d); err != nil {
+				t.Fatal(err)
+			}
+			got, err := os.ReadFile(filepath.Join(d, "cml-debug"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != tc.want {
+				t.Fatalf("marker = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
 
 func TestGeneratePAPOutputOrdering(t *testing.T) {
 	p := `{"clients":[],"users":[{"username":"alice","password":"pw","replyAttrSetRefs":["first","second"],"replyAttrs":[{"attribute":"Reply-Message","operator":"+=","value":"inline"}]}],"replyAttrSets":[{"id":"first","label":"","attrs":[{"attribute":"Reply-Message","operator":"+=","value":"one"}]},{"id":"second","label":"","attrs":[{"attribute":"Reply-Message","operator":"+=","value":"two"}]}],"authentication":{"mode":"local-pap"}}`
@@ -29,7 +56,7 @@ func TestGeneratePAPOutputOrdering(t *testing.T) {
 func TestGenerateCheckOrderingAndOperators(t *testing.T) {
 	p := `{"clients":[],"users":[{"username":"alice","password":"pw","checkAttrSetRefs":["first"],"checkAttrs":[{"attribute":"User-Name","operator":":=","value":"alice"}]}],"checkAttrSets":[{"id":"first","label":"","attrs":[{"attribute":"NAS-Port-Type","operator":"!=","value":"Wireless-802.11"}]}],"authentication":{"mode":"local-pap"}}`
 	got := generateJSON(t, p)
-	want := "alice Cleartext-Password := \"pw\",\n\tNAS-Port-Type != \"Wireless-802.11\",\n\tUser-Name := \"alice\"\n"
+	want := "alice NAS-Port-Type != \"Wireless-802.11\", User-Name := \"alice\", Cleartext-Password := \"pw\"\n"
 	if got != want {
 		t.Fatalf("authorize = %q, want %q", got, want)
 	}

@@ -6,5 +6,6 @@
   "authentication": {
     "mode": "local-pap"
   },
-  "checkAttrSets": []
+  "checkAttrSets": [],
+  "debug": false
 }

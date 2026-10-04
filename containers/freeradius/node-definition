@@ -19,6 +19,7 @@ configuration:
             "docker": {
               "mounts": [
                 "type=bind,source=cfg/boot.sh,target=/boot.sh",
+                "type=bind,source=cfg/environment,target=/environment",
                 "type=bind,source=cfg/provision.json,target=/provision.json"
               ]
             },
@@ -154,6 +155,12 @@ configuration:
                 "x-ui": {
                   "itemLabelProperty": "id"
                 }
+              },
+              "debug": {
+                "type": "boolean",
+                "title": "Debug",
+                "description": "Run FreeRADIUS with runtime packet and configuration debugging enabled.",
+                "default": false
               }
             },
             "$defs": {
@@ -509,6 +516,7 @@ configuration:
         content: |
           {
             "provisioningVersion": 1,
+            "debug": false,
             "clients": [],
             "users": [],
             "replyAttrSets": [],
@@ -516,15 +524,9 @@ configuration:
           }
       - name: environment
         content: |-
-          # Create additional environment variables
-          # run freeradius with -X (for debugging)
-          # be sure to use no quotes around the string (even if it contains
-          # spaces)!
-          #
-          # A copy of the logfile can be found in /var/log/freeradius
-          #
-          # ARGS=-f -lstdout
-          # ARGS=-X
+          # Optional FreeRADIUS arguments, added before -f -lstdout.
+          # This file is sourced by the service entrypoint.
+          # ARGS="-X"
         editable: true
       - name: boot.sh
         editable: true

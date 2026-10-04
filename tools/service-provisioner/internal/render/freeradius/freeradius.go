@@ -17,11 +17,15 @@ import (
 
 type Renderer struct{}
 type Provision struct {
-	Clients        []Client   `json:"clients"`
-	Users          []User     `json:"users"`
-	Sets           []Set      `json:"replyAttrSets"`
-	CheckSets      []CheckSet `json:"checkAttrSets"`
-	Authentication Auth       `json:"authentication"`
+	// Decoded because app.Decode rejects unknown JSON fields. Schema validation
+	// enforces the actual version contract before rendering.
+	ProvisioningVersion int        `json:"provisioningVersion"`
+	Debug               bool       `json:"debug"`
+	Clients             []Client   `json:"clients"`
+	Users               []User     `json:"users"`
+	Sets                []Set      `json:"replyAttrSets"`
+	CheckSets           []CheckSet `json:"checkAttrSets"`
+	Authentication      Auth       `json:"authentication"`
 }
 type Client struct {
 	ID      string `json:"id"`
@@ -89,6 +93,15 @@ func (Renderer) Generate(raw app.Provision, dir string) error {
 	if err := os.WriteFile(filepath.Join(dir, "clients.conf"), []byte(strings.Join(clients, "")), 0644); err != nil {
 		return err
 	}
+	// This trusted, generated marker is consumed by start.sh; the shell never
+	// parses the user-provided provisioning document.
+	debug := "disabled\n"
+	if p.Debug {
+		debug = "enabled\n"
+	}
+	if err := os.WriteFile(filepath.Join(dir, "cml-debug"), []byte(debug), 0644); err != nil {
+		return err
+	}
 	var users []string
 	sets := map[string]Set{}
 	for _, s := range p.Sets {
@@ -104,11 +117,12 @@ func (Renderer) Generate(raw app.Provision, dir string) error {
 			checks = append(checks, checkSets[r].Attrs...)
 		}
 		checks = append(checks, u.CheckAttrs...)
-		first := u.Username + " Cleartext-Password := \"" + quote(u.Password) + "\""
+		checkParts := make([]string, 0, len(checks)+1)
 		for _, a := range checks {
-			first += ",\n\t" + a.Attribute + " " + a.Operator + " \"" + quote(a.Value) + "\""
+			checkParts = append(checkParts, a.Attribute+" "+a.Operator+" \""+quote(a.Value)+"\"")
 		}
-		users = append(users, first+"\n")
+		checkParts = append(checkParts, "Cleartext-Password := \""+quote(u.Password)+"\"")
+		users = append(users, u.Username+" "+strings.Join(checkParts, ", ")+"\n")
 		for _, r := range u.Refs {
 			for _, a := range sets[r].Attrs {
 				users = append(users, "\t"+a.Attribute+" "+a.Operator+" \""+quote(a.Value)+"\"\n")

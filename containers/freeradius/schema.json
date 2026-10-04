@@ -123,6 +123,12 @@
       "x-ui": {
         "itemLabelProperty": "id"
       }
+    },
+    "debug": {
+      "type": "boolean",
+      "title": "Debug",
+      "description": "Run FreeRADIUS with runtime packet and configuration debugging enabled.",
+      "default": false
     }
   },
   "$defs": {

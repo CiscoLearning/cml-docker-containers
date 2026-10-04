@@ -10,6 +10,29 @@ import (
 	"testing"
 )
 
+func TestGenerateFreeRADIUSDefaultProvision(t *testing.T) {
+	t.Parallel()
+
+	tempDir := t.TempDir()
+	inputPath := filepath.Join(tempDir, "provision.json")
+	input := `{"provisioningVersion":1,"clients":[],"users":[],"replyAttrSets":[],"checkAttrSets":[],"authentication":{"mode":"local-pap"}}`
+	if err := os.WriteFile(inputPath, []byte(input), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	outputDir := filepath.Join(tempDir, "generated")
+	if err := run(
+		[]string{"generate", "--service", "freeradius", "--input", inputPath, "--output-dir", outputDir},
+		&bytes.Buffer{},
+		&bytes.Buffer{},
+	); err != nil {
+		t.Fatalf("run() error = %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(outputDir, "clients.conf")); err != nil {
+		t.Fatalf("generated clients.conf: %v", err)
+	}
+}
+
 func TestValidateAcceptsValidInputWithoutOutputDir(t *testing.T) {
 	t.Parallel()
 
