@@ -239,7 +239,12 @@ configuration:
                           "title": "Subnet",
                           "description": "IPv4 network in CIDR notation, for example 192.0.2.0/24.",
                           "type": "string",
-                          "pattern": "^(?:25[0-5]|2[0-4][0-9]|1?[0-9]{1,2})(?:\\.(?:25[0-5]|2[0-4][0-9]|1?[0-9]{1,2})){3}/(?:[0-9]|[12][0-9]|3[0-2])$"
+                          "pattern": "^(?:25[0-5]|2[0-4][0-9]|1?[0-9]{1,2})(?:\\.(?:25[0-5]|2[0-4][0-9]|1?[0-9]{1,2})){3}/(?:[0-9]|[12][0-9]|3[0-2])$",
+                          "x-ui": {
+                            "validationMessages": {
+                              "pattern": "Enter an IPv4 network in CIDR notation, for example 192.0.2.0/24."
+                            }
+                          }
                         },
                         "start": {
                           "title": "First Address",
