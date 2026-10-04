@@ -1,14 +1,11 @@
-#!/bin/sh
-
-LOG_FILE="/var/log/freeradius/cml-radius.log"
-
-if [ -z "$ARGS" ]; then
-  ARGS="-f -lstdout"
-fi
-
-# wait for a bit to allow the plumbing to be ready
-sleep 1
-
-# we want colors with the pipeline...
-export TERM=xterm
-exec unbuffer /usr/sbin/freeradius ${ARGS} 2>&1 | tee ${LOG_FILE}
+#!/bin/bash
+set -euo pipefail
+PROVISION=/provision.json
+OUT=/run/freeradius/cml-generated
+rm -rf "$OUT"; mkdir -p "$OUT/raddb"
+cp -a /etc/freeradius/3.0/. "$OUT/raddb/"
+service-provisioner validate --service freeradius --input "$PROVISION"
+service-provisioner generate --service freeradius --input "$PROVISION" --output-dir "$OUT/raddb"
+chown -R freerad:freerad "$OUT/raddb"
+/usr/sbin/freeradius -XC -d "$OUT/raddb"
+exec /usr/sbin/freeradius -f -d "$OUT/raddb"

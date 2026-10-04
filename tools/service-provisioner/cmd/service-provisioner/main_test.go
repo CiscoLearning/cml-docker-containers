@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -150,34 +151,79 @@ func TestSchemaEmbedTargetAndContainerLinkAreValid(t *testing.T) {
 		t.Fatal("runtime.Caller failed")
 	}
 	root := filepath.Clean(filepath.Join(filepath.Dir(sourceFile), "..", "..", "..", ".."))
-	embedTarget := filepath.Join(root, "tools", "service-provisioner", "internal", "schema", "dnsmasq.json")
-	info, err := os.Lstat(embedTarget)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if info.Mode()&os.ModeSymlink != 0 {
-		t.Fatalf("embed target is a symlink: %s", embedTarget)
-	}
+	for _, service := range []string{"dnsmasq", "freeradius"} {
+		t.Run(service, func(t *testing.T) {
+			embedTarget := filepath.Join(root, "tools", "service-provisioner", "internal", "schema", service+".json")
+			containerSchema := filepath.Join(root, "containers", service, "schema.json")
+			info, err := os.Lstat(embedTarget)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if info.Mode()&os.ModeSymlink != 0 {
+				t.Fatalf("embed target is a symlink: %s", embedTarget)
+			}
 
-	containerSchema := filepath.Join(root, "containers", "dnsmasq", "schema.json")
-	linkInfo, err := os.Lstat(containerSchema)
-	if err != nil {
-		t.Fatal(err)
+			linkInfo, err := os.Lstat(containerSchema)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if linkInfo.Mode()&os.ModeSymlink != 0 {
+				t.Fatalf("container schema is a symlink: %s", containerSchema)
+			}
+			containerSchemaBytes, err := os.ReadFile(containerSchema)
+			if err != nil {
+				t.Fatal(err)
+			}
+			embedSchemaBytes, err := os.ReadFile(embedTarget)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(containerSchemaBytes, embedSchemaBytes) {
+				t.Fatalf("container and embedded schemas differ")
+			}
+
+			nodeDefinitionPath := filepath.Join(root, "containers", service, "node-definition")
+			nodeDefinition, err := os.ReadFile(nodeDefinitionPath)
+			if err != nil {
+				t.Fatalf("read node-definition: %v", err)
+			}
+			nodeSchema, err := extractNodeSchema(nodeDefinition)
+			if err != nil {
+				t.Fatalf("extract schema.json from node-definition: %v", err)
+			}
+			if !bytes.Equal(nodeSchema, containerSchemaBytes) {
+				t.Fatalf("inline node-definition schema differs from canonical schema")
+			}
+		})
 	}
-	if linkInfo.Mode()&os.ModeSymlink != 0 {
-		t.Fatalf("container schema is a symlink: %s", containerSchema)
+}
+
+func extractNodeSchema(nodeDefinition []byte) ([]byte, error) {
+	const startMarker = "      - name: schema.json\n        editable: false\n        content: |\n"
+	const endMarker = "      - name: provision.json\n"
+	start := bytes.Index(nodeDefinition, []byte(startMarker))
+	if start < 0 {
+		return nil, fmt.Errorf("cannot locate schema.json entry")
 	}
-	containerSchemaBytes, err := os.ReadFile(containerSchema)
-	if err != nil {
-		t.Fatal(err)
+	start += len(startMarker)
+	end := bytes.Index(nodeDefinition[start:], []byte(endMarker))
+	if end < 0 {
+		return nil, fmt.Errorf("cannot locate provision.json entry")
 	}
-	embedSchemaBytes, err := os.ReadFile(embedTarget)
-	if err != nil {
-		t.Fatal(err)
+	end += start
+	const contentIndent = "          "
+	var schema bytes.Buffer
+	for _, line := range bytes.Split(nodeDefinition[start:end], []byte("\n")) {
+		if len(bytes.TrimSpace(line)) == 0 {
+			continue
+		}
+		if !bytes.HasPrefix(line, []byte(contentIndent)) {
+			return nil, fmt.Errorf("schema.json content has unexpected indentation")
+		}
+		schema.Write(bytes.TrimPrefix(line, []byte(contentIndent)))
+		schema.WriteByte('\n')
 	}
-	if !bytes.Equal(containerSchemaBytes, embedSchemaBytes) {
-		t.Fatalf("container and embedded schemas differ")
-	}
+	return schema.Bytes(), nil
 }
 
 func TestGenerateWritesCanonicalProvision(t *testing.T) {

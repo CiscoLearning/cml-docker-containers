@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synchronize and verify dnsmasq's three schema copies."""
+"""Synchronize and verify service schema copies."""
 
 from __future__ import annotations
 
@@ -8,20 +8,23 @@ import difflib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CANONICAL = ROOT / "containers/dnsmasq/schema.json"
-EMBED = ROOT / "tools/service-provisioner/internal/schema/dnsmasq.json"
-NODE_DEFINITION = ROOT / "containers/dnsmasq/node-definition"
-START = "      - name: schema.json\n        editable: false\n        content: |\n"
-END = "      - name: provision.json\n"
 CONTENT_INDENT = "          "
 
 
-def node_schema(text: str) -> str:
+def paths(service: str):
+    return (ROOT / f"containers/{service}/schema.json",
+            ROOT / f"tools/service-provisioner/internal/schema/{service}.json",
+            ROOT / f"containers/{service}/node-definition")
+
+
+def node_schema(text: str, node_definition: Path) -> str:
+    start_marker = "      - name: schema.json\n        editable: false\n        content: |\n"
+    end_marker = "      - name: provision.json\n"
     try:
-        start = text.index(START) + len(START)
-        end = text.index(END, start)
+        start = text.index(start_marker) + len(start_marker)
+        end = text.index(end_marker, start)
     except ValueError as exc:
-        raise SystemExit(f"cannot locate schema.json entry in {NODE_DEFINITION}") from exc
+        raise SystemExit(f"cannot locate schema.json entry in {node_definition}") from exc
     lines = text[start:end].splitlines()
     if any(not line.startswith(CONTENT_INDENT) for line in lines if line.strip()):
         raise SystemExit("schema.json content has unexpected indentation")
@@ -29,14 +32,16 @@ def node_schema(text: str) -> str:
 
 
 def synced_node_schema(canonical: str, text: str) -> str:
-    start = text.index(START) + len(START)
-    end = text.index(END, start)
+    start_marker = "      - name: schema.json\n        editable: false\n        content: |\n"
+    end_marker = "      - name: provision.json\n"
+    start = text.index(start_marker) + len(start_marker)
+    end = text.index(end_marker, start)
     indented = "".join(f"{CONTENT_INDENT}{line}\n" for line in canonical.rstrip("\n").splitlines())
     return text[:start] + indented + text[end:]
 
 
-def check(canonical: str, embed: str, node: str) -> bool:
-    copies = {str(CANONICAL): canonical, str(EMBED): embed, str(NODE_DEFINITION): node_schema(node)}
+def check(canonical: str, embed: str, node: str, canonical_path: Path, embed_path: Path, node_path: Path) -> bool:
+    copies = {str(canonical_path): canonical, str(embed_path): embed, str(node_path): node_schema(node, node_path)}
     first_name, first = next(iter(copies.items()))
     for name, value in copies.items():
         if value != first:
@@ -50,15 +55,17 @@ def check(canonical: str, embed: str, node: str) -> bool:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=("sync", "check"))
+    parser.add_argument("service", nargs="?", default="dnsmasq")
     args = parser.parse_args()
-    canonical = CANONICAL.read_text()
-    embed = EMBED.read_text()
-    node = NODE_DEFINITION.read_text()
+    canonical_path, embed_path, node_path = paths(args.service)
+    canonical = canonical_path.read_text()
+    embed = embed_path.read_text()
+    node = node_path.read_text()
     if args.action == "sync":
-        EMBED.write_text(canonical)
-        NODE_DEFINITION.write_text(synced_node_schema(canonical, node))
+        embed_path.write_text(canonical)
+        node_path.write_text(synced_node_schema(canonical, node))
         return 0
-    return 0 if check(canonical, embed, node) else 1
+    return 0 if check(canonical, embed, node, canonical_path, embed_path, node_path) else 1
 
 
 if __name__ == "__main__":

@@ -1,0 +1,10 @@
+{
+  "provisioningVersion": 1,
+  "clients": [],
+  "users": [],
+  "replyAttrSets": [],
+  "authentication": {
+    "mode": "local-pap"
+  },
+  "checkAttrSets": []
+}

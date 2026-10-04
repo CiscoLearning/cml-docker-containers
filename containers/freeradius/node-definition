@@ -19,106 +19,501 @@ configuration:
             "docker": {
               "mounts": [
                 "type=bind,source=cfg/boot.sh,target=/boot.sh",
-                "type=bind,source=cfg/radiusd.conf,target=/etc/freeradius/3.0/radiusd.conf",
-                "type=bind,source=cfg/users,target=/etc/freeradius/3.0/mods-config/files/authorize"
+                "type=bind,source=cfg/provision.json,target=/provision.json"
               ]
             },
             "shell": "/bin/bash",
             "day0cmd": [ "/bin/bash", "/boot.sh" ],
             "busybox": true
           }
-      - name: radiusd.conf
+      - name: schema.json
+        editable: false
+        content: |
+          {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "https://cml.dev/schemas/freeradius-provisioning-v1.json",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "provisioningVersion",
+              "clients",
+              "users",
+              "authentication"
+            ],
+            "properties": {
+              "provisioningVersion": {
+                "type": "integer",
+                "const": 1,
+                "title": "Provisioning Version",
+                "description": "Schema version for this FreeRADIUS configuration.",
+                "x-ui": {
+                  "hidden": true
+                }
+              },
+              "clients": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/client"
+                },
+                "title": "RADIUS Clients",
+                "description": "Network devices allowed to send requests to this RADIUS server.",
+                "default": [],
+                "x-ui": {
+                  "itemLabelProperty": "id"
+                }
+              },
+              "users": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/user"
+                },
+                "title": "RADIUS Users",
+                "description": "Local users available for authentication.",
+                "default": [],
+                "x-ui": {
+                  "itemLabelProperty": "username"
+                }
+              },
+              "replyAttrSets": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/set"
+                },
+                "title": "Reply Attribute Sets",
+                "description": "Reusable reply attributes that can be assigned to users.",
+                "default": [],
+                "x-ui": {
+                  "itemLabelProperty": "id"
+                }
+              },
+              "authentication": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "mode"
+                ],
+                "properties": {
+                  "mode": {
+                    "enum": [
+                      "local-pap",
+                      "peap-mschapv2"
+                    ],
+                    "title": "Authentication Mode",
+                    "description": "Select local PAP or PEAP with MSCHAPv2 authentication.",
+                    "default": "local-pap"
+                  },
+                  "peap": {
+                    "$ref": "#/$defs/peap",
+                    "title": "PEAP Settings",
+                    "description": "TLS settings for PEAP/MSCHAPv2 authentication."
+                  }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "mode": {
+                          "const": "peap-mschapv2"
+                        }
+                      }
+                    },
+                    "then": {
+                      "required": [
+                        "peap"
+                      ],
+                      "properties": {
+                        "peap": {
+                          "x-ui": {
+                            "hidden": false
+                          }
+                        }
+                      }
+                    },
+                    "else": {
+                      "properties": {
+                        "peap": {
+                          "x-ui": {
+                            "hidden": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                ],
+                "title": "Authentication",
+                "description": "Authentication method and optional PEAP server settings."
+              },
+              "checkAttrSets": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/checkSet"
+                },
+                "title": "Check Attribute Sets",
+                "description": "Reusable check attributes used to match users before authentication.",
+                "default": [],
+                "x-ui": {
+                  "itemLabelProperty": "id"
+                }
+              }
+            },
+            "$defs": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+              },
+              "client": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "address",
+                  "secret"
+                ],
+                "properties": {
+                  "id": {
+                    "$ref": "#/$defs/id",
+                    "title": "Client ID",
+                    "description": "Stable identifier for this RADIUS client."
+                  },
+                  "address": {
+                    "type": "string",
+                    "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:/(?:3[0-2]|[12]?[0-9]))?$",
+                    "title": "Client Address",
+                    "description": "IPv4 address or network in CIDR notation from which this client may send requests.",
+                    "x-ui": {
+                      "validationMessages": {
+                        "pattern": "Enter an IPv4 address or network in CIDR notation, for example 192.0.2.10 or 192.0.2.0/24."
+                      }
+                    }
+                  },
+                  "secret": {
+                    "type": "string",
+                    "minLength": 1,
+                    "title": "Shared Secret",
+                    "description": "Lab-only shared secret used by this RADIUS client. Keep it private; this value is stored in provisioning data."
+                  },
+                  "nasType": {
+                    "enum": [
+                      "cisco",
+                      "other",
+                      "livingston",
+                      "computone",
+                      "juniper",
+                      "netserver"
+                    ],
+                    "title": "NAS Type",
+                    "description": "Optional bounded NAS type reported for requests.",
+                    "default": "cisco"
+                  },
+                  "requireMessageAuthenticator": {
+                    "type": "boolean",
+                    "title": "Require Message-Authenticator",
+                    "description": "Require the Message-Authenticator attribute on requests from this client.",
+                    "default": false
+                  }
+                },
+                "title": "RADIUS Client"
+              },
+              "user": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "username",
+                  "password"
+                ],
+                "properties": {
+                  "username": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^[^\\s\\\"\\\\]+$",
+                    "title": "Username",
+                    "description": "RADIUS username used for local authentication."
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password",
+                    "minLength": 1,
+                    "title": "Password",
+                    "description": "Lab-only clear-text password used for PAP and PEAP inner authentication.",
+                    "x-ui": {
+                      "sensitive": true
+                    }
+                  },
+                  "checkAttrSetRefs": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/id"
+                    },
+                    "title": "Check Attribute Sets",
+                    "description": "Reusable check attribute sets assigned to this user.",
+                    "default": [],
+                    "x-reference": {
+                      "source": "/checkAttrSets",
+                      "valueProperty": "id",
+                      "labelProperty": "label",
+                      "multiple": true
+                    }
+                  },
+                  "replyAttrSetRefs": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/id"
+                    },
+                    "title": "Reply Attribute Sets",
+                    "description": "Reusable reply attribute sets assigned to this user.",
+                    "default": [],
+                    "x-reference": {
+                      "source": "/replyAttrSets",
+                      "valueProperty": "id",
+                      "labelProperty": "label",
+                      "multiple": true
+                    }
+                  },
+                  "checkAttrs": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/checkAVP"
+                    },
+                    "title": "Inline Check Attributes",
+                    "description": "Additional bounded check attributes applied only to this user.",
+                    "default": []
+                  },
+                  "replyAttrs": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/avp"
+                    },
+                    "title": "Inline Reply Attributes",
+                    "description": "Additional bounded reply attributes applied only to this user.",
+                    "default": []
+                  }
+                },
+                "title": "RADIUS User"
+              },
+              "set": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "label",
+                  "attrs"
+                ],
+                "properties": {
+                  "id": {
+                    "$ref": "#/$defs/id",
+                    "title": "Attribute Set ID",
+                    "description": "Stable identifier used when assigning this set to users."
+                  },
+                  "label": {
+                    "type": "string",
+                    "title": "Label",
+                    "description": "Display label shown when selecting this attribute set."
+                  },
+                  "attrs": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/avp"
+                    },
+                    "title": "Reply Attributes",
+                    "description": "Bounded reply attributes included by this set.",
+                    "default": []
+                  }
+                },
+                "title": "Reply Attribute Set"
+              },
+              "avp": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "attribute",
+                  "operator",
+                  "value"
+                ],
+                "title": "Reply Attribute",
+                "properties": {
+                  "attribute": {
+                    "enum": [
+                      "Reply-Message",
+                      "Service-Type",
+                      "Cisco-AVPair",
+                      "Filter-Id",
+                      "Session-Timeout",
+                      "Idle-Timeout",
+                      "Tunnel-Type",
+                      "Tunnel-Medium-Type",
+                      "Tunnel-Private-Group-Id"
+                    ],
+                    "title": "Attribute",
+                    "description": "Select a supported RADIUS reply attribute."
+                  },
+                  "operator": {
+                    "enum": [
+                      "=",
+                      ":=",
+                      "+="
+                    ],
+                    "title": "Operator",
+                    "description": "Reply attribute operator."
+                  },
+                  "value": {
+                    "type": "string",
+                    "minLength": 1,
+                    "title": "Value",
+                    "description": "Value for the selected RADIUS reply attribute."
+                  }
+                }
+              },
+              "peap": {
+                "type": "object",
+                "additionalProperties": false,
+                "x-ui": {
+                  "flatObject": true
+                },
+                "required": [
+                  "serverName",
+                  "caCertificatePem",
+                  "serverCertificatePem",
+                  "serverPrivateKeyPem"
+                ],
+                "properties": {
+                  "serverName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "title": "Server Name",
+                    "description": "DNS name presented by the PEAP server certificate."
+                  },
+                  "caCertificatePem": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^-----BEGIN CERTIFICATE-----[\\s\\S]+-----END CERTIFICATE-----\\s*$",
+                    "title": "CA Certificate (PEM)",
+                    "description": "Lab-only CA certificate used by PEAP clients.",
+                    "x-ui": {
+                      "multiLine": true,
+                      "multiLineRows": 8,
+                      "placeholder": "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----",
+                      "validationMessages": {
+                        "pattern": "Paste a PEM certificate that begins with -----BEGIN CERTIFICATE----- and ends with -----END CERTIFICATE----- ."
+                      }
+                    }
+                  },
+                  "serverCertificatePem": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^-----BEGIN CERTIFICATE-----[\\s\\S]+-----END CERTIFICATE-----\\s*$",
+                    "title": "Server Certificate (PEM)",
+                    "description": "Lab-only server certificate used by PEAP.",
+                    "x-ui": {
+                      "multiLine": true,
+                      "multiLineRows": 8,
+                      "placeholder": "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----",
+                      "validationMessages": {
+                        "pattern": "Paste a PEM certificate that begins with -----BEGIN CERTIFICATE----- and ends with -----END CERTIFICATE----- ."
+                      }
+                    }
+                  },
+                  "serverPrivateKeyPem": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^-----BEGIN (?:RSA )?PRIVATE KEY-----[\\s\\S]+-----END (?:RSA )?PRIVATE KEY-----\\s*$",
+                    "title": "Server Private Key (PEM)",
+                    "description": "Lab-only private key matching the PEAP server certificate.",
+                    "x-ui": {
+                      "multiLine": true,
+                      "multiLineRows": 8,
+                      "placeholder": "-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----",
+                      "validationMessages": {
+                        "pattern": "Paste a PEM private key that begins with -----BEGIN PRIVATE KEY----- and ends with -----END PRIVATE KEY----- ."
+                      }
+                    }
+                  }
+                },
+                "title": "PEAP TLS Settings"
+              },
+              "checkAVP": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "attribute",
+                  "operator",
+                  "value"
+                ],
+                "title": "Check Attribute",
+                "properties": {
+                  "attribute": {
+                    "enum": [
+                      "NAS-Port-Type",
+                      "Calling-Station-Id",
+                      "Called-Station-Id",
+                      "User-Name"
+                    ],
+                    "title": "Attribute",
+                    "description": "Select a supported RADIUS check attribute."
+                  },
+                  "operator": {
+                    "enum": [
+                      "==",
+                      "!=",
+                      ":="
+                    ],
+                    "title": "Operator",
+                    "description": "Check attribute comparison or assignment operator."
+                  },
+                  "value": {
+                    "type": "string",
+                    "minLength": 1,
+                    "title": "Value",
+                    "description": "Value used to compare or assign the selected RADIUS check attribute."
+                  }
+                }
+              },
+              "checkSet": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "label",
+                  "attrs"
+                ],
+                "properties": {
+                  "id": {
+                    "$ref": "#/$defs/id",
+                    "title": "Check Attribute Set ID",
+                    "description": "Stable identifier used when assigning this check set to users."
+                  },
+                  "label": {
+                    "type": "string",
+                    "title": "Label",
+                    "description": "Display label shown when selecting this check attribute set."
+                  },
+                  "attrs": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/checkAVP"
+                    },
+                    "title": "Check Attributes",
+                    "description": "Bounded check attributes included by this set.",
+                    "default": []
+                  }
+                },
+                "title": "Check Attribute Set"
+              }
+            },
+            "title": "FreeRADIUS Provisioning",
+            "x-ui": {
+              "rootGroupTitle": "General"
+            }
+          }
+      - name: provision.json
         editable: true
         content: |
-          # Basic FreeRADIUS configuration
-
-          prefix = /usr
-          exec_prefix = /usr
-          sysconfdir = /etc
-          localstatedir = /var
-          sbindir = ${exec_prefix}/sbin
-          logdir = /var/log/freeradius
-          raddbdir = /etc/freeradius/3.0
-          radacctdir = ${logdir}/radacct
-          name = freeradius
-          confdir = ${raddbdir}
-          modconfdir = ${confdir}/mods-config
-          certdir = ${confdir}/certs
-          cadir   = ${confdir}/certs
-          run_dir = ${localstatedir}/run/${name}
-          db_dir = ${raddbdir}
-          libdir = /usr/lib/freeradius
-          pidfile = ${run_dir}/${name}.pid
-          max_request_time = 30
-          cleanup_delay = 5
-          max_requests = 16384
-          hostname_lookups = no
-
-          log {
-              destination = syslog
-              colourise = yes
-              file = ${logdir}/radius.log
-              syslog_facility = daemon
-              stripped_names = no
-              auth = yes
-              auth_reject = yes
-              auth_badpass = yes
-              auth_goodpass = yes
-              msg_denied = "You are already logged in - access denied"
+          {
+            "provisioningVersion": 1,
+            "clients": [],
+            "users": [],
+            "replyAttrSets": [],
+            "authentication": { "mode": "local-pap" }
           }
-
-          checkrad = ${sbindir}/checkrad
-
-          #ENV {
-          #}
-
-          security {
-              user = freerad
-              group = freerad
-              allow_core_dumps = no
-              max_attributes = 200
-              reject_delay = 1
-              status_server = yes
-          }
-
-          proxy_requests = no
-          #$INCLUDE proxy.conf
-
-          #$INCLUDE clients.conf
-          client all-devices {
-              ipaddr = *
-              secret = geheim
-              require_message_authenticator = no
-              nas_type = cisco
-          }
-
-          thread pool {
-              start_servers = 5
-              max_servers = 32
-              min_spare_servers = 3
-              max_spare_servers = 10
-              max_requests_per_server = 0
-              auto_limit_acct = no
-          }
-
-          modules {
-              $INCLUDE mods-enabled/
-          }
-
-          #instantiate {
-          #}
-
-          policy {
-              $INCLUDE policy.d/
-          }
-
-          $INCLUDE sites-enabled/
-      - name: users
-        editable: true
-        content: |
-          # https://wiki.freeradius.org/guide/Basic-configuration-HOWTO
-          # https://github.com/FreeRADIUS/freeradius-server/blob/v3.0.x/raddb/mods-config/files/authorize
-          testuser Cleartext-Password := "testpassword"
       - name: environment
         content: |-
           # Create additional environment variables
