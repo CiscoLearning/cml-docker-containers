@@ -407,6 +407,53 @@ func TestGenerateDHCPv4WritesConfiguration(t *testing.T) {
 	}
 }
 
+func TestGenerateRejectsNonContainerInterfaceName(t *testing.T) {
+	t.Parallel()
+	tempDir := t.TempDir()
+	inputPath := filepath.Join(tempDir, "provision.json")
+	input := `{"provisioningVersion":1,"interfaces":["ens3"],"dns":{}}`
+	if err := os.WriteFile(inputPath, []byte(input), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := run([]string{"generate", "--service", "dnsmasq", "--input", inputPath, "--output-dir", filepath.Join(tempDir, "generated")}, &bytes.Buffer{}, &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "does not match pattern '^eth[0-9]+$'") {
+		t.Fatalf("run() error = %v, want container interface validation error", err)
+	}
+}
+
+func TestGenerateAcceptsEmptyDHCPWithoutDirectives(t *testing.T) {
+	t.Parallel()
+	tempDir := t.TempDir()
+	inputPath := filepath.Join(tempDir, "provision.json")
+	input := `{"provisioningVersion":1,"interfaces":["eth1"],"dns":{},"dhcp":{"pools":[],"reservations":[],"options":{}}}`
+	if err := os.WriteFile(inputPath, []byte(input), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	outputDir := filepath.Join(tempDir, "generated")
+	if err := run([]string{"generate", "--service", "dnsmasq", "--input", inputPath, "--output-dir", outputDir}, &bytes.Buffer{}, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(outputDir, "dnsmasq.conf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(got), "dhcp-") {
+		t.Errorf("empty DHCP block emitted directives:\n%s", got)
+	}
+}
+
+func TestGenerateRejectsGlobalDHCPOptionsWithoutPools(t *testing.T) {
+	t.Parallel()
+	tempDir := t.TempDir()
+	inputPath := filepath.Join(tempDir, "provision.json")
+	input := `{"provisioningVersion":1,"interfaces":["eth1"],"dns":{},"dhcp":{"options":{"dnsServers":["192.0.2.53"]}}}`
+	if err := os.WriteFile(inputPath, []byte(input), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := run([]string{"generate", "--service", "dnsmasq", "--input", inputPath, "--output-dir", filepath.Join(tempDir, "generated")}, &bytes.Buffer{}, &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "missing property 'pools'") {
+		t.Fatalf("run() error = %v, want global options pool error, got %v", err, err)
+	}
+}
+
 func TestGenerateDHCPv4WritesGlobalOptionsOnceAcrossPools(t *testing.T) {
 	t.Parallel()
 	tempDir := t.TempDir()

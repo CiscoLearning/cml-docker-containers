@@ -58,9 +58,9 @@ configuration:
                 "uniqueItems": true,
                 "items": {
                   "title": "Interface",
-                  "description": "Linux interface name, for example eth0, eth1, or ens3.",
+                  "description": "Docker container interface name, for example eth0 or eth1.",
                   "type": "string",
-                  "pattern": "^[A-Za-z0-9_.:-]+$"
+                  "pattern": "^eth[0-9]+$"
                 }
               },
               "dns": {
@@ -172,9 +172,6 @@ configuration:
                 "description": "Optional DHCPv4 address allocation and common client options.",
                 "type": "object",
                 "additionalProperties": false,
-                "required": [
-                  "pools"
-                ],
                 "properties": {
                   "authoritative": {
                     "title": "Authoritative DHCP Server",
@@ -185,7 +182,6 @@ configuration:
                     "title": "Address Pools",
                     "description": "Dynamic IPv4 address ranges served on configured interfaces.",
                     "type": "array",
-                    "minItems": 1,
                     "x-ui": {
                       "itemLabelProperty": "id"
                     },
@@ -209,9 +205,9 @@ configuration:
                         },
                         "interface": {
                           "title": "Interface",
-                          "description": "Interface on which this pool serves DHCP clients.",
+                          "description": "Docker container interface on which this pool serves DHCP clients, for example eth0 or eth1.",
                           "type": "string",
-                          "pattern": "^[A-Za-z0-9_.:-]+$"
+                          "pattern": "^eth[0-9]+$"
                         },
                         "subnet": {
                           "title": "Subnet",
@@ -320,7 +316,96 @@ configuration:
                   "options": {
                     "$ref": "#/$defs/dhcpOptions"
                   }
-                }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "required": ["reservations"],
+                      "properties": {
+                        "reservations": { "minItems": 1 }
+                      }
+                    },
+                    "then": {
+                      "required": ["pools"],
+                      "properties": {
+                        "pools": {
+                          "minItems": 1,
+                          "x-ui": {
+                            "validationMessages": {
+                              "minItems": "At least one address pool is required when reservations are configured."
+                            }
+                          }
+                        }
+                      },
+                      "x-ui": {
+                        "validationMessages": {
+                          "required": "At least one address pool is required when reservations are configured."
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "required": ["authoritative"],
+                      "properties": { "authoritative": { "const": true } }
+                    },
+                    "then": {
+                      "required": ["pools"],
+                      "properties": {
+                        "pools": {
+                          "minItems": 1,
+                          "x-ui": {
+                            "validationMessages": {
+                              "minItems": "At least one address pool is required for authoritative DHCP."
+                            }
+                          }
+                        }
+                      },
+                      "x-ui": {
+                        "validationMessages": {
+                          "required": "At least one address pool is required for authoritative DHCP."
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "required": ["options"],
+                      "properties": {
+                        "options": {
+                          "anyOf": [
+                            { "required": ["routers"], "properties": { "routers": { "minItems": 1 } } },
+                            { "required": ["dnsServers"], "properties": { "dnsServers": { "minItems": 1 } } },
+                            { "required": ["domainSearch"], "properties": { "domainSearch": { "minItems": 1 } } },
+                            { "required": ["ntpServers"], "properties": { "ntpServers": { "minItems": 1 } } },
+                            {
+                              "required": ["classlessStaticRoutes"],
+                              "properties": { "classlessStaticRoutes": { "minItems": 1 } }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "then": {
+                      "required": ["pools"],
+                      "properties": {
+                        "pools": {
+                          "minItems": 1,
+                          "x-ui": {
+                            "validationMessages": {
+                              "minItems": "At least one address pool is required when global DHCP options are configured."
+                            }
+                          }
+                        }
+                      },
+                      "x-ui": {
+                        "validationMessages": {
+                          "required": "At least one address pool is required when global DHCP options are configured."
+                        }
+                      }
+                    }
+                  }
+                ]
               }
             },
             "$defs": {

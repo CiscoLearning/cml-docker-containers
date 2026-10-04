@@ -106,8 +106,8 @@ func validate(p Provision) error {
 	}
 	interfaces := map[string]bool{}
 	for _, n := range p.Interfaces {
-		if strings.TrimSpace(n) == "" || strings.ContainsAny(n, "\r\n") {
-			return fmt.Errorf("invalid interface name %q", n)
+		if !isContainerInterface(n) {
+			return fmt.Errorf("invalid interface name %q: must match eth[0-9]+", n)
 		}
 		interfaces[n] = true
 	}
@@ -141,7 +141,16 @@ func validate(p Provision) error {
 		return nil
 	}
 	if len(p.DHCP.Pools) == 0 {
-		return fmt.Errorf("dhcp requires at least one pool")
+		if p.DHCP.Authoritative {
+			return fmt.Errorf("authoritative dhcp requires at least one pool")
+		}
+		if len(p.DHCP.Reservations) > 0 {
+			return fmt.Errorf("dhcp reservations require at least one pool")
+		}
+		if !emptyOptions(p.DHCP.Options) {
+			return fmt.Errorf("dhcp options require at least one pool")
+		}
+		return nil
 	}
 	ids := map[string]bool{}
 	addresses := map[string]bool{}
@@ -218,6 +227,22 @@ func validate(p Provision) error {
 	return nil
 }
 
+func isContainerInterface(name string) bool {
+	if len(name) < 4 || !strings.HasPrefix(name, "eth") {
+		return false
+	}
+	for _, r := range name[3:] {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func emptyOptions(o DHCPOptions) bool {
+	return len(o.Routers) == 0 && len(o.DNSServers) == 0 && len(o.DomainSearch) == 0 && len(o.NTPServers) == 0 && len(o.ClasslessStaticRoutes) == 0
+}
+
 func validateOptions(o DHCPOptions) error {
 	for _, list := range [][]string{o.Routers, o.DNSServers, o.NTPServers} {
 		for _, s := range list {
@@ -284,7 +309,7 @@ func renderConfig(p Provision) (string, error) {
 		names := append([]string{r.Name}, r.Aliases...)
 		lines = append(lines, "host-record="+strings.Join(append(names, r.Addresses...), ","))
 	}
-	if p.DHCP != nil {
+	if p.DHCP != nil && len(p.DHCP.Pools) > 0 {
 		if p.DHCP.Authoritative {
 			lines = append(lines, "dhcp-authoritative")
 		}
