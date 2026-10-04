@@ -106,20 +106,9 @@ configuration:
                       ],
                       "properties": {
                         "address": {
-                          "oneOf": [
-                            {
-                              "title": "IPv4",
-                              "type": "string",
-                              "format": "ipv4"
-                            },
-                            {
-                              "title": "IPv6",
-                              "type": "string",
-                              "format": "ipv6"
-                            }
-                          ],
                           "title": "Address",
-                          "description": "IPv4 or IPv6 address of an upstream DNS server."
+                          "description": "IPv4 or IPv6 address of an upstream DNS server.",
+                          "$ref": "#/$defs/ipAddress"
                         },
                         "domain": {
                           "type": "string",
@@ -166,18 +155,7 @@ configuration:
                           "minItems": 1,
                           "uniqueItems": true,
                           "items": {
-                            "oneOf": [
-                              {
-                                "title": "IPv4",
-                                "type": "string",
-                                "format": "ipv4"
-                              },
-                              {
-                                "title": "IPv6",
-                                "type": "string",
-                                "format": "ipv6"
-                              }
-                            ]
+                            "$ref": "#/$defs/ipAddress"
                           },
                           "title": "Addresses",
                           "description": "IPv4 and/or IPv6 addresses returned for the primary name and aliases."
@@ -238,25 +216,17 @@ configuration:
                         "subnet": {
                           "title": "Subnet",
                           "description": "IPv4 network in CIDR notation, for example 192.0.2.0/24.",
-                          "type": "string",
-                          "pattern": "^(?:25[0-5]|2[0-4][0-9]|1?[0-9]{1,2})(?:\\.(?:25[0-5]|2[0-4][0-9]|1?[0-9]{1,2})){3}/(?:[0-9]|[12][0-9]|3[0-2])$",
-                          "x-ui": {
-                            "validationMessages": {
-                              "pattern": "Enter an IPv4 network in CIDR notation, for example 192.0.2.0/24."
-                            }
-                          }
+                          "$ref": "#/$defs/ipv4Cidr"
                         },
                         "start": {
                           "title": "First Address",
                           "description": "First dynamic IPv4 address in this pool.",
-                          "type": "string",
-                          "format": "ipv4"
+                          "$ref": "#/$defs/ipv4Address"
                         },
                         "end": {
                           "title": "Last Address",
                           "description": "Last dynamic IPv4 address in this pool.",
-                          "type": "string",
-                          "format": "ipv4"
+                          "$ref": "#/$defs/ipv4Address"
                         },
                         "leaseTime": {
                           "title": "Lease Time",
@@ -306,8 +276,7 @@ configuration:
                         "address": {
                           "title": "Reserved Address",
                           "description": "Fixed IPv4 address assigned to this client.",
-                          "type": "string",
-                          "format": "ipv4"
+                          "$ref": "#/$defs/ipv4Address"
                         },
                         "hostname": {
                           "title": "Hostname",
@@ -325,13 +294,25 @@ configuration:
                       "oneOf": [
                         {
                           "title": "MAC Address",
-                          "required": ["macAddress"],
-                          "not": { "required": ["clientId"] }
+                          "required": [
+                            "macAddress"
+                          ],
+                          "not": {
+                            "required": [
+                              "clientId"
+                            ]
+                          }
                         },
                         {
                           "title": "Client Identifier",
-                          "required": ["clientId"],
-                          "not": { "required": ["macAddress"] }
+                          "required": [
+                            "clientId"
+                          ],
+                          "not": {
+                            "required": [
+                              "macAddress"
+                            ]
+                          }
                         }
                       ]
                     }
@@ -343,6 +324,44 @@ configuration:
               }
             },
             "$defs": {
+              "ipv4Address": {
+                "type": "string",
+                "format": "ipv4",
+                "x-ui": {
+                  "validationMessages": {
+                    "format": "Enter a valid IPv4 address, for example 192.0.2.1."
+                  }
+                }
+              },
+              "ipv6Address": {
+                "type": "string",
+                "format": "ipv6",
+                "x-ui": {
+                  "validationMessages": {
+                    "format": "Enter a valid IPv6 address, for example 2001:db8::1."
+                  }
+                }
+              },
+              "ipAddress": {
+                "oneOf": [
+                  { "title": "IPv4", "$ref": "#/$defs/ipv4Address" },
+                  { "title": "IPv6", "$ref": "#/$defs/ipv6Address" }
+                ],
+                "x-ui": {
+                  "validationMessages": {
+                    "oneOf": "Enter a valid IPv4 or IPv6 address."
+                  }
+                }
+              },
+              "ipv4Cidr": {
+                "type": "string",
+                "pattern": "^(?:25[0-5]|2[0-4][0-9]|1?[0-9]{1,2})(?:\\.(?:25[0-5]|2[0-4][0-9]|1?[0-9]{1,2})){3}/(?:[0-9]|[12][0-9]|3[0-2])$",
+                "x-ui": {
+                  "validationMessages": {
+                    "pattern": "Enter an IPv4 network in CIDR notation, for example 192.0.2.0/24."
+                  }
+                }
+              },
               "dhcpOptions": {
                 "title": "DHCP Options",
                 "description": "Common DHCPv4 options sent to clients.",
@@ -354,28 +373,37 @@ configuration:
                     "description": "IPv4 default gateway addresses sent to clients.",
                     "type": "array",
                     "uniqueItems": true,
-                    "items": { "type": "string", "format": "ipv4" }
+                    "items": {
+                      "$ref": "#/$defs/ipv4Address"
+                    }
                   },
                   "dnsServers": {
                     "title": "DNS Servers",
                     "description": "IPv4 DNS server addresses sent to clients.",
                     "type": "array",
                     "uniqueItems": true,
-                    "items": { "type": "string", "format": "ipv4" }
+                    "items": {
+                      "$ref": "#/$defs/ipv4Address"
+                    }
                   },
                   "domainSearch": {
                     "title": "Domain Search List",
                     "description": "DNS search domains sent to clients.",
                     "type": "array",
                     "uniqueItems": true,
-                    "items": { "type": "string", "pattern": "^[^\\s,\\r\\n/]+$" }
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[^\\s,\\r\\n/]+$"
+                    }
                   },
                   "ntpServers": {
                     "title": "NTP Servers",
                     "description": "IPv4 NTP server addresses sent to clients.",
                     "type": "array",
                     "uniqueItems": true,
-                    "items": { "type": "string", "format": "ipv4" }
+                    "items": {
+                      "$ref": "#/$defs/ipv4Address"
+                    }
                   },
                   "classlessStaticRoutes": {
                     "title": "Classless Static Routes",
@@ -384,19 +412,20 @@ configuration:
                     "items": {
                       "type": "object",
                       "additionalProperties": false,
-                      "required": ["destination", "gateway"],
+                      "required": [
+                        "destination",
+                        "gateway"
+                      ],
                       "properties": {
                         "destination": {
                           "title": "Destination",
                           "description": "IPv4 destination network in CIDR notation.",
-                          "type": "string",
-                          "pattern": "^(?:25[0-5]|2[0-4][0-9]|1?[0-9]{1,2})(?:\\.(?:25[0-5]|2[0-4][0-9]|1?[0-9]{1,2})){3}/(?:[0-9]|[12][0-9]|3[0-2])$"
+                          "$ref": "#/$defs/ipv4Cidr"
                         },
                         "gateway": {
                           "title": "Gateway",
                           "description": "IPv4 next-hop address for this route.",
-                          "type": "string",
-                          "format": "ipv4"
+                          "$ref": "#/$defs/ipv4Address"
                         }
                       }
                     }
