@@ -3,9 +3,9 @@ package render
 import (
 	"fmt"
 
-	"github.com/cisco-open/cml-docker-containers/tools/service-provisioner/internal/app"
-	"github.com/cisco-open/cml-docker-containers/tools/service-provisioner/internal/render/dnsmasq"
-	"github.com/cisco-open/cml-docker-containers/tools/service-provisioner/internal/render/freeradius"
+	"github.com/CiscoLearning/cml-docker-containers/tools/service-provisioner/internal/app"
+	"github.com/CiscoLearning/cml-docker-containers/tools/service-provisioner/internal/render/dnsmasq"
+	"github.com/CiscoLearning/cml-docker-containers/tools/service-provisioner/internal/render/freeradius"
 )
 
 type Renderer interface {

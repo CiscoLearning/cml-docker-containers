@@ -374,6 +374,26 @@ func TestGenerateRejectsMissingOrUnknownVersion(t *testing.T) {
 	}
 }
 
+func TestGenerateRejectsInvalidFreeRADIUSClientAddress(t *testing.T) {
+	t.Parallel()
+
+	tempDir := t.TempDir()
+	inputPath := filepath.Join(tempDir, "provision.json")
+	input := `{"provisioningVersion":1,"clients":[{"id":"router","address":"999.999.999.999","secret":"test"}],"users":[],"authentication":{"mode":"local-pap"}}`
+	if err := os.WriteFile(inputPath, []byte(input), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	err := run(
+		[]string{"generate", "--service", "freeradius", "--input", inputPath, "--output-dir", filepath.Join(tempDir, "generated")},
+		&bytes.Buffer{},
+		&bytes.Buffer{},
+	)
+	if err == nil || !strings.Contains(err.Error(), "not valid ipv4") {
+		t.Errorf("run() error = %v, want invalid IPv4 validation failure", err)
+	}
+}
+
 func TestGenerateRejectsInvalidDNSValues(t *testing.T) {
 	t.Parallel()
 

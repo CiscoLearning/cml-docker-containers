@@ -8,9 +8,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/cisco-open/cml-docker-containers/tools/service-provisioner/internal/app"
-	"github.com/cisco-open/cml-docker-containers/tools/service-provisioner/internal/render"
-	"github.com/cisco-open/cml-docker-containers/tools/service-provisioner/internal/schema"
+	"github.com/CiscoLearning/cml-docker-containers/tools/service-provisioner/internal/app"
+	"github.com/CiscoLearning/cml-docker-containers/tools/service-provisioner/internal/render"
+	"github.com/CiscoLearning/cml-docker-containers/tools/service-provisioner/internal/schema"
 )
 
 func main() {

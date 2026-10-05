@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/cisco-open/cml-docker-containers/tools/service-provisioner/internal/app"
+	"github.com/CiscoLearning/cml-docker-containers/tools/service-provisioner/internal/app"
 )
 
 type Renderer struct{}

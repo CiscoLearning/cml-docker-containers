@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cisco-open/cml-docker-containers/tools/service-provisioner/internal/app"
+	"github.com/CiscoLearning/cml-docker-containers/tools/service-provisioner/internal/app"
 )
 
 func TestGenerateWritesDebugMarker(t *testing.T) {
@@ -75,6 +75,29 @@ func TestGenerateRejectsContextSpecificAVPOperators(t *testing.T) {
 
 func TestGenerateRejectsBareAndExplicitHostDuplicate(t *testing.T) {
 	input := `{"clients":[{"id":"bare","address":"192.0.2.1","secret":"s"},{"id":"explicit","address":"192.0.2.1/32","secret":"s"}],"users":[],"authentication":{"mode":"local-pap"}}`
+	if err := generateErr(t, input); err == nil || !strings.Contains(err.Error(), "duplicate client address") {
+		t.Fatalf("error = %v, want duplicate client address", err)
+	}
+}
+
+func TestGenerateSupportsIPv6ClientAddresses(t *testing.T) {
+	input := `{"clients":[{"id":"host","address":"2001:db8::1","secret":"s"},{"id":"network","address":"2001:db8:1::/48","secret":"s"}],"users":[],"authentication":{"mode":"local-pap"}}`
+	d := t.TempDir()
+	if err := runGenerate(input, d); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(d, "clients.conf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(got)
+	if !strings.Contains(text, "ipaddr = 2001:db8::1") || !strings.Contains(text, "ipaddr = 2001:db8:1::/48") {
+		t.Fatalf("clients.conf missing IPv6 addresses: %q", text)
+	}
+}
+
+func TestGenerateRejectsNormalizedIPv6ClientDuplicate(t *testing.T) {
+	input := `{"clients":[{"id":"bare","address":"2001:DB8::1","secret":"s"},{"id":"explicit","address":"2001:db8::1/128","secret":"s"}],"users":[],"authentication":{"mode":"local-pap"}}`
 	if err := generateErr(t, input); err == nil || !strings.Contains(err.Error(), "duplicate client address") {
 		t.Fatalf("error = %v, want duplicate client address", err)
 	}

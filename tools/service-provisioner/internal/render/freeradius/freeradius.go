@@ -5,7 +5,7 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"fmt"
-	"github.com/cisco-open/cml-docker-containers/tools/service-provisioner/internal/app"
+	"github.com/CiscoLearning/cml-docker-containers/tools/service-provisioner/internal/app"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -213,13 +213,17 @@ func validate(p Provision) error {
 		ids[c.ID] = true
 		address := c.Address
 		if !strings.Contains(address, "/") {
-			address += "/32"
+			prefixBits := 128
+			if parsed, err := netip.ParseAddr(address); err == nil && parsed.Is4() {
+				prefixBits = 32
+			}
+			address += fmt.Sprintf("/%d", prefixBits)
 		}
 		a, e := netip.ParsePrefix(address)
-		if e != nil || !a.Addr().Is4() {
+		if e != nil {
 			return fmt.Errorf("invalid client address %q", c.Address)
 		}
-		normalizedAddress := a.String()
+		normalizedAddress := a.Masked().String()
 		if addrs[normalizedAddress] {
 			return fmt.Errorf("duplicate client address %q", c.Address)
 		}

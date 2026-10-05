@@ -11,16 +11,16 @@ TS ?= $(shell date -u +%Y%m%d)
 SHELL_FILES := $(shell find scripts tests -type f -name '*.sh' -print 2>/dev/null)
 .PHONY: build test test-dnsmasq-provisioning format format-check lint schema-sync schema-check $(SUBDIRS)
 
-DNSMASQ_SCHEMA := containers/dnsmasq/schema.json
-DNSMASQ_EMBED_SCHEMA := tools/service-provisioner/internal/schema/dnsmasq.json
-DNSMASQ_SCHEMA_SYNC := scripts/sync-dnsmasq-schema.py
+SCHEMA_SERVICES := dnsmasq freeradius
+SCHEMA_FILES := $(foreach service,$(SCHEMA_SERVICES),containers/$(service)/schema.json tools/service-provisioner/internal/schema/$(service).json)
+SCHEMA_SYNC := scripts/sync-dnsmasq-schema.py
 
 schema-sync:
-	@$(DNSMASQ_SCHEMA_SYNC) sync
+	@for service in $(SCHEMA_SERVICES); do $(SCHEMA_SYNC) sync $$service; done
 
 schema-check:
-	@test ! -L $(DNSMASQ_SCHEMA) && test ! -L $(DNSMASQ_EMBED_SCHEMA)
-	@$(DNSMASQ_SCHEMA_SYNC) check
+	@test -z "$(shell find $(SCHEMA_FILES) -type l -print)"
+	@for service in $(SCHEMA_SERVICES); do $(SCHEMA_SYNC) check $$service; done
 build: $(SUBDIRS)
 
 .PHONY: format
