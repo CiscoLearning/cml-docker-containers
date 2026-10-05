@@ -156,6 +156,7 @@ func TestGenerateRejectsMissingInnerTunnelAnchor(t *testing.T) {
 func TestGenerateRejectsInvalidReferenceAndValue(t *testing.T) {
 	cases := []string{
 		`{"clients":[],"users":[{"username":"a","password":"p","replyAttrSetRefs":["missing"]}],"authentication":{"mode":"local-pap"}}`,
+		`{"clients":[],"users":[{"username":"a","password":"p","checkAttrSetRefs":["missing"]}],"authentication":{"mode":"local-pap"}}`,
 		`{"clients":[],"users":[{"username":"a","password":"p","replyAttrs":[{"attribute":"Reply-Message","operator":"+=","value":""}]}],"authentication":{"mode":"local-pap"}}`,
 	}
 	for _, input := range cases {

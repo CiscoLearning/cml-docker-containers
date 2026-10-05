@@ -114,7 +114,11 @@ func (Renderer) Generate(raw app.Provision, dir string) error {
 	for _, u := range p.Users {
 		checks := []CheckAVP{}
 		for _, r := range u.CheckRefs {
-			checks = append(checks, checkSets[r].Attrs...)
+			set, ok := checkSets[r]
+			if !ok {
+				continue
+			}
+			checks = append(checks, set.Attrs...)
 		}
 		checks = append(checks, u.CheckAttrs...)
 		checkParts := make([]string, 0, len(checks)+1)
@@ -124,7 +128,11 @@ func (Renderer) Generate(raw app.Provision, dir string) error {
 		checkParts = append(checkParts, "Cleartext-Password := \""+quote(u.Password)+"\"")
 		users = append(users, u.Username+" "+strings.Join(checkParts, ", ")+"\n")
 		for _, r := range u.Refs {
-			for _, a := range sets[r].Attrs {
+			set, ok := sets[r]
+			if !ok {
+				continue
+			}
+			for _, a := range set.Attrs {
 				users = append(users, "\t"+a.Attribute+" "+a.Operator+" \""+quote(a.Value)+"\"\n")
 			}
 		}
