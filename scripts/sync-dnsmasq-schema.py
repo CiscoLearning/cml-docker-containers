@@ -12,9 +12,9 @@ CONTENT_INDENT = "          "
 
 
 def paths(service: str):
-    return (ROOT / f"containers/{service}/schema.json",
+    return (ROOT / f"containers/{service}-ng/schema.json",
             ROOT / f"tools/service-provisioner/internal/schema/{service}.json",
-            ROOT / f"containers/{service}/node-definition")
+            ROOT / f"containers/{service}-ng/node-definition")
 
 
 def node_schema(text: str, node_definition: Path) -> str:

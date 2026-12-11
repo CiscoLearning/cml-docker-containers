@@ -4,4 +4,3 @@ VERSION      := $(shell bash ../../scripts/get_version.sh deb $(DEBIAN_TRIXIE_IN
 NAME         := dnsmasq
 DESC         := Dnsmasq server
 FULLDESC     := $(DESC) (DHCP, DNS, TFTP) $(VERSION)
-BUILD_CONTEXTS := --build-context service-provisioner=$(TOP_REL)/tools/service-provisioner

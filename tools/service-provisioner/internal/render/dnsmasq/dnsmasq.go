@@ -16,6 +16,7 @@ type Renderer struct{}
 type Provision struct {
 	ProvisioningVersion int      `json:"provisioningVersion"`
 	Interfaces          []string `json:"interfaces"`
+	Debug               bool     `json:"debug"`
 	DNS                 DNS      `json:"dns"`
 	DHCP                *DHCP    `json:"dhcp,omitempty"`
 }
@@ -278,6 +279,7 @@ func renderConfig(p Provision) (string, error) {
 	for _, n := range interfaces {
 		lines = append(lines, "interface="+n)
 	}
+	lines = append(lines, "bind-interfaces")
 	if p.DNS.DomainNeeded {
 		lines = append(lines, "domain-needed")
 	}
@@ -292,6 +294,14 @@ func renderConfig(p Provision) (string, error) {
 			return "", fmt.Errorf("invalid DNS domain %q", p.DNS.Domain)
 		}
 		lines = append(lines, "domain="+p.DNS.Domain)
+		lines = append(lines, "local=/"+p.DNS.Domain+"/")
+	}
+	if len(p.DNS.Upstreams) == 0 {
+		lines = append(lines, "no-resolv")
+	}
+	lines = append(lines, "no-hosts")
+	if p.Debug {
+		lines = append(lines, "log-queries", "log-dhcp")
 	}
 	if p.DNS.CacheSize != nil {
 		lines = append(lines, fmt.Sprintf("cache-size=%d", *p.DNS.CacheSize))

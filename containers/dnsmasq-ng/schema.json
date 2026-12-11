@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://cml.dev/schemas/dnsmasq-provisioning-v1.json",
-  "title": "dnsmasq Provisioning",
+  "$id": "https://cml.dev/schemas/dnsmasq-ng-provisioning-v1.json",
+  "title": "dnsmasq-ng Provisioning",
   "x-ui": {
     "rootGroupTitle": "General"
   },
@@ -31,6 +31,12 @@
         "type": "string",
         "pattern": "^eth[0-9]+$"
       }
+    },
+    "debug": {
+      "type": "boolean",
+      "title": "Debug Logging",
+      "description": "Log DNS queries and DHCP activity. This can produce high-volume logs.",
+      "default": false
     },
     "dns": {
       "title": "DNS",

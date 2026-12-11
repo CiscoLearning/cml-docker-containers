@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://cml.dev/schemas/freeradius-provisioning-v1.json",
+  "$id": "https://cml.dev/schemas/freeradius-ng-provisioning-v1.json",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -516,7 +516,7 @@
       "title": "Check Attribute Set"
     }
   },
-  "title": "FreeRADIUS Provisioning",
+  "title": "FreeRADIUS-ng Provisioning",
   "x-ui": {
     "rootGroupTitle": "General"
   }

@@ -9,10 +9,10 @@ LVIMAGES := BUILD/debian/$(PKG)/var/lib/libvirt/images
 TS ?= $(shell date -u +%Y%m%d)
  
 SHELL_FILES := $(shell find scripts tests -type f -name '*.sh' -print 2>/dev/null)
-.PHONY: build test test-dnsmasq-provisioning format format-check lint schema-sync schema-check $(SUBDIRS)
+.PHONY: build test test-dnsmasq-ng-provisioning format format-check lint schema-sync schema-check $(SUBDIRS)
 
 SCHEMA_SERVICES := dnsmasq freeradius
-SCHEMA_FILES := $(foreach service,$(SCHEMA_SERVICES),containers/$(service)/schema.json tools/service-provisioner/internal/schema/$(service).json)
+SCHEMA_FILES := $(foreach service,$(SCHEMA_SERVICES),containers/$(service)-ng/schema.json tools/service-provisioner/internal/schema/$(service).json)
 SCHEMA_SYNC := scripts/sync-dnsmasq-schema.py
 
 schema-sync:
@@ -46,8 +46,8 @@ test: schema-check
 	@TEST_VERBOSE="$(if $(TEST_VERBOSE),$(TEST_VERBOSE),1)" tests/latest-test.sh
 
 # Requires Docker and registry access; run locally and in CI as a container/image gate.
-test-dnsmasq-provisioning:
-	@BUILD_NETWORK="$(if $(BUILD_NETWORK),$(BUILD_NETWORK),host)" tests/dnsmasq-provisioning-image-test.sh
+test-dnsmasq-ng-provisioning:
+	@BUILD_NETWORK="$(if $(BUILD_NETWORK),$(BUILD_NETWORK),host)" tests/dnsmasq-ng-provisioning-image-test.sh
  
 $(SUBDIRS):
 	$(MAKE) -C $@

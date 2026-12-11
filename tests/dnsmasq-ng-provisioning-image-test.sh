@@ -4,18 +4,18 @@ set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$root"
 
-make -B -C containers/dnsmasq docker BUILD_NETWORK="${BUILD_NETWORK:-host}"
-make -C containers/dnsmasq definitions
+make -B -C containers/dnsmasq-ng docker BUILD_NETWORK="${BUILD_NETWORK:-host}"
+make -C containers/dnsmasq-ng definitions
 
-tag=$(make -C containers/dnsmasq -pn | awk -F ' := ' '/^TAG :=/ { tag = $2 } END { print tag }')
+tag=$(make -C containers/dnsmasq-ng -pn | awk -F ' := ' '/^TAG :=/ { tag = $2 } END { print tag }')
 if [[ -z "$tag" ]]; then
   echo "unable to determine dnsmasq image tag" >&2
   exit 1
 fi
-image="dnsmasq:$tag"
+image="dnsmasq-ng:$tag"
 artifact_dir="BUILD/debian/refplat-images-docker/var/lib/libvirt/images"
-tarball="$artifact_dir/virl-base-images/dnsmasq-$tag/dnsmasq-$tag.tar.gz"
-definition="$artifact_dir/node-definitions/dnsmasq.yaml"
+tarball="$artifact_dir/virl-base-images/dnsmasq-ng-$tag/dnsmasq-ng-$tag.tar.gz"
+definition="$artifact_dir/node-definitions/dnsmasq-ng.yaml"
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -24,6 +24,7 @@ cat >"$tmp/valid.json" <<'JSON'
 {
   "provisioningVersion": 1,
   "interfaces": ["eth0"],
+  "debug": true,
   "dns": {
     "cacheSize": 0,
     "localRecords": [{
@@ -102,6 +103,11 @@ JSON
 docker run --rm --entrypoint /bin/sh -v "$tmp/valid.json:/provision.json:ro" "$image" -ec '
   test ! -e /usr/local/go/bin/go
   service-provisioner generate --service dnsmasq --input /provision.json --output-dir /tmp/generated
+  grep -Fx "bind-interfaces" /tmp/generated/dnsmasq.conf
+  grep -Fx "no-resolv" /tmp/generated/dnsmasq.conf
+  grep -Fx "no-hosts" /tmp/generated/dnsmasq.conf
+  grep -Fx "log-queries" /tmp/generated/dnsmasq.conf
+  grep -Fx "log-dhcp" /tmp/generated/dnsmasq.conf
   grep -Fx "cache-size=0" /tmp/generated/dnsmasq.conf
   dnsmasq --test --conf-file=/tmp/generated/dnsmasq.conf
 '
@@ -164,4 +170,4 @@ if grep -Fq 'name: dnsmasq.conf' "$definition"; then
   exit 1
 fi
 
-echo "dnsmasq provisioning image and generated-artifact checks passed"
+echo "dnsmasq-ng provisioning image and generated-artifact checks passed"

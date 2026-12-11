@@ -166,50 +166,48 @@ Notes:
 
 ## Building dnsmasq and FreeRADIUS locally
 
-Build the two service images and their node definitions with Docker BuildKit using
-host networking (useful when the host provides the required package/network access):
+The legacy containers are `dnsmasq` and `freeradius`. Their node definitions use
+the established editable-file contracts. The schema-driven variants are
+`dnsmasq-ng` and `freeradius-ng` and produce separate images and node definitions.
+Build all four with Docker BuildKit using host networking when the host provides
+required package or network access:
 
 ```sh
-# dnsmasq: synchronize and verify all schema copies first, then build artifacts
+# Synchronize and verify schema copies for the NG variants.
 make schema-sync
 make schema-check
+
+# Legacy variants.
 make -C containers/dnsmasq build BUILD_NETWORK=host
-
-# FreeRADIUS: build the image and generate its legacy node definition
 make -C containers/freeradius build BUILD_NETWORK=host
+
+# Schema-driven NG variants.
+make -C containers/dnsmasq-ng build BUILD_NETWORK=host
+make -C containers/freeradius-ng build BUILD_NETWORK=host
 ```
 
-`BUILD_NETWORK=host` is passed to the Docker BuildKit build as `--network host`.
-The `build` target builds the image tarball and generates the node definition. To
-force a rebuild of an image whose Dockerfile inputs are already cached, use:
+`BUILD_NETWORK=host` is passed to Docker BuildKit as `--network host`. The `build`
+target builds the image tarball and generates the node definition. Use `make -B -C
+containers/<name> build BUILD_NETWORK=host` to force an uncached rebuild.
 
-```sh
-make -B -C containers/dnsmasq build BUILD_NETWORK=host
-make -B -C containers/freeradius build BUILD_NETWORK=host
-```
-
-Generated artifacts are written below:
+Generated artifacts include separate legacy and NG names:
 
 ```plain
 BUILD/debian/refplat-images-docker/var/lib/libvirt/images/
 ├── node-definitions/dnsmasq.yaml
+├── node-definitions/dnsmasq-ng.yaml
 ├── node-definitions/radius.yaml
+├── node-definitions/radius-ng.yaml
 ├── virl-base-images/dnsmasq-<version>/dnsmasq-<version>.tar.gz
-└── virl-base-images/radius-<version>/radius-<version>.tar.gz
+├── virl-base-images/dnsmasq-ng-<version>/dnsmasq-ng-<version>.tar.gz
+├── virl-base-images/radius-<version>/radius-<version>.tar.gz
+└── virl-base-images/radius-ng-<version>/radius-ng-<version>.tar.gz
 ```
 
-The canonical dnsmasq schema is `containers/dnsmasq/schema.json`. Run
-`make schema-sync` to update both the Go embed copy and the literal schema embedded
-in `containers/dnsmasq/node-definition`; run `make schema-check` to verify all
-three copies are byte-identical. The generated `dnsmasq.yaml` should be uploaded
-as the node definition after schema changes.
-
-The current repository FreeRADIUS node definition is intentionally still the
-legacy configuration contract (`radiusd.conf`, `users`, and `boot.sh`). The local
-`simple/radius.yaml` fixture is a separate schema-driven `provision.json` contract
-and is not yet backed by a FreeRADIUS materializer/generator in this repository.
-Do not replace the legacy definition with that fixture until the generator and
-runtime mount contract are implemented and tested.
+The canonical NG schemas are `containers/dnsmasq-ng/schema.json` and
+`containers/freeradius-ng/schema.json`. `make schema-sync` updates their Go embed
+copies and literal schemas in the NG node definitions; `make schema-check` verifies
+each set is byte-identical.
 
 ## Results (what is produced & where)
 
