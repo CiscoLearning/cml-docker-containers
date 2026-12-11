@@ -12,6 +12,7 @@
   - [ISO splitting (optional)](#iso-splitting-optional)
   - [Results (what is produced & where)](#results-what-is-produced-where)
   - [Contributing: Adding a new container](#contributing-adding-a-new-container)
+  - [Schema-driven provisioning](#schema-driven-provisioning)
   - [CI: GitHub Actions](#ci-github-actions)
   - [Handling Multi-Container (Docker Compose) Solutions](#handling-multi-container-docker-compose-solutions)
   - [Special nodes](#special-nodes)
@@ -277,6 +278,97 @@ make iso
 
 - `BUILD/debian/<PKG>/var/lib/libvirt/images/...`
 - `*.iso`
+
+## Schema-driven provisioning
+
+Schema-driven provisioning gives a container a structured CML form instead of
+an editable service configuration file. The container validates the submitted
+JSON and generates its service configuration when it starts. This pattern is
+used by `dnsmasq-ng` and `freeradius-ng`.
+
+### Files and flow
+
+A schema-driven container has these provisioning files in its node definition:
+
+- `schema.json` is read-only. CML uses it to render and validate the dynamic
+  form.
+- `provision.json` is editable. It stores the form data for the node.
+- `boot.sh` remains an editable CML day-0 hook. It is not the service
+  configuration generator.
+
+The container image includes a service-specific renderer. On container start,
+the entrypoint:
+
+1. reads `/provision.json`, mounted from CML's `cfg/provision.json`;
+2. validates it against the embedded schema;
+3. generates the service configuration in a runtime directory; and
+4. starts the service with that generated configuration.
+
+The generated configuration is not editable through the CML node definition.
+This keeps service syntax and validation in the renderer while the node author
+works with a typed form.
+
+### Minimal example
+
+A node definition embeds the schema and supplies initial provision data:
+
+```yaml
+configuration:
+  provisioning:
+    files:
+      - name: schema.json
+        editable: false
+        content: |
+          {
+            "type": "object",
+            "required": ["provisioningVersion", "enabled"],
+            "properties": {
+              "provisioningVersion": {
+                "type": "integer",
+                "const": 1,
+                "x-ui": { "hidden": true }
+              },
+              "enabled": {
+                "type": "boolean",
+                "title": "Enable service",
+                "default": true
+              }
+            }
+          }
+      - name: provision.json
+        editable: true
+        content: |
+          { "provisioningVersion": 1, "enabled": true }
+```
+
+The `provisioningVersion` is a schema contract. Keep it in the default
+`provision.json`; increment it only when the renderer supports a new document
+version and the schema describes that version.
+
+### Add a schema-driven container
+
+1. Add `schema.json` and `provision.json` to the container directory.
+2. Embed both files in `node-definition`. Mount `cfg/provision.json` at the
+   path consumed by the entrypoint.
+3. Add a renderer that validates and generates the service configuration before
+   starting the service. Do not mount a raw editable service configuration.
+4. Keep these copies identical:
+   - `containers/<name>/schema.json`
+   - the renderer's embedded schema, if it has one
+   - the `schema.json` literal in `containers/<name>/node-definition`
+5. Add a synchronization/check command and tests for valid input, invalid
+   input, and generated service directives.
+
+For the current NG services, use:
+
+```sh
+make schema-sync
+make schema-check
+make test
+```
+
+`schema-sync` copies the canonical schema into the service-provisioner embed
+and the node definition. `schema-check` fails if any copy differs.
 
 ## CI: GitHub Actions
 

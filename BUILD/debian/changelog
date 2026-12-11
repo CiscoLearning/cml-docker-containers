@@ -1,3 +1,14 @@
+refplat-images-docker (0.4.0) unstable; urgency=medium
+
+  * Add schema-driven dnsmasq-ng and FreeRADIUS-ng containers
+    - Keep legacy dnsmasq and FreeRADIUS containers available during migration
+    - Generate service configuration from validated provisioning data at startup
+    - Add schema synchronization and image-level provisioning tests
+
+  * Document schema-driven provisioning for future container authors
+
+ -- Ralph Schmieder <rschmied@cisco.com>  Fri, 11 Dec 2026 10:00:00 -0500
+
 refplat-images-docker (0.3.2) unstable; urgency=medium
 
   * Container and node-definition updates
